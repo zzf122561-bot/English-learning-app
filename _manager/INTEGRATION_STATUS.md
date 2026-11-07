@@ -2,6 +2,10 @@
 
 ## 2026-11-07 双端重构实施中
 
+共享Skill的Studio API已从约定的Git外MANAGER_OUTBOX接收（跨对话发送被平台拒绝，未重试绕过）。7操作就绪，11组新接口与6组既有隔离回归/runpy证据沿用；生产库只读前后不变，未提交Skill/DB到App Git。Studio仍需完成自身冻结进程接线。总控宿主范围DTO已脱离旧语音类型，保留原校验并继续用于播放槽；新增升级清理及原校验共20项JVM通过（test-host-jvm.ps1），不等同Android设备验证。
+
+功能1 v0.8.0 已交付并由总控提交49970c3、无冲突合并0dd5ba1。10项新增JVM、Android源码编译、AAR/原三表schema不变证据直接沿用其STATUS与完整汇报，未重复核验。公开wordMemoryDocuments/StudyDocumentGateway与导包回调满足固定契约；Room2→3仅身份映射，重复导入复用原word-memory ID。现等待媒体/Studio交付以补宿主/实际包集成；Room设备运行未完成。两份旧ModelProbe测试APK也已删除，ARTIFACT/旧JSON追加availability，提交604fb22。
+
 2026-11-08 追加：用户明确授权直接清理废弃文件，不再逐项确认。已执行精确清理脚本，12处旧生成缓存/重复模型/Pocket专用资源与9份未提升正式版的旧测试APK删除完成，身份清单在 `_manager/local/retired-generation-cleanup.json`，各发布记录已追加删除状态；保留v0.2.0与正式v0.3.0、Kokoro、私人资料与签名。一次沙箱原生缓存删除受权限限制，正常权限续做成功，未绕过平台拒绝。新宿主增量保留导航/阅读结构接入媒体，旧生成依赖移除；边界1 Application/4 Library/generationRuntime=0，四个管理脚本语法通过。产品编译待功能交付，不把这些结果当作整包通过。项目记忆替换请求已按支持入口写入 `C:/Users/zzf86/.codex/memories/extensions/ad_hoc/notes/20261108-saber-dual-end-route.md`，未直接改全局记忆。
 
 用户选择 Kokoro 并批准 [DUAL_END_PLAN.md](DUAL_END_PLAN.md)，追加电脑生词本记忆卡（任意勾选/筛选/随机、PDF/DOCX）及可调间隔复习。目标 saber Studio 0.1.0 与手机 saber 2.0.0/code10。新两对话已按 GPT-6.1 Sol / Max 创建并补齐独立工作区0917d1f；功能1与Skill接口同步开发。协议/模块初始化已本地提交0917d1f，未推GitHub。待交接/集成/实际运行与用户验收，未标记产品完成。
