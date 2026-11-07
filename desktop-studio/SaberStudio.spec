@@ -8,6 +8,7 @@ from PyInstaller.utils.hooks import collect_all, copy_metadata
 root = Path(SPECPATH)
 sys.path.insert(0, str(root))
 from studio.worker import verify_model
+from build_support.freezing import assert_binary_sources, isolated_dll_search, language_tag_data
 
 model_source = Path("D:/Codex_Project/Codex_EnglishApp/_manager/local/pc-tts-audition/models/kokoro")
 verify_model(model_source)
@@ -18,6 +19,7 @@ datas, binaries, hidden = [], [], []
 datas += [(str(model_source / name), "models/kokoro") for name in
           ("config.json", "model.pth", "af_heart.pt", "sources.json", "MODEL_CARD.md")]
 datas += [(str(root / "THIRD_PARTY_NOTICES.md"), "licenses")]
+datas += language_tag_data()
 for package in ("kokoro", "misaki", "espeakng_loader", "phonemizer", "en_core_web_sm"):
     data, binary, imports = collect_all(package)
     datas += data
@@ -30,12 +32,16 @@ for distribution in sorted({d.metadata["Name"] for d in importlib.metadata.distr
 hidden += ["docx", "lxml.etree", "lxml._elementpath", "typing_extensions", "sqlite3",
            "PySide6.QtMultimedia", "PySide6.QtNetwork", "reportlab.pdfbase.ttfonts", "openpyxl",
            "spacy.lang.en", "spacy.lang.en.syntax_iterators", "spacy.pipeline.tok2vec"]
-a = Analysis(
-    [str(root / "run_studio.py")], pathex=[str(root)], binaries=binaries, datas=datas,
-    hiddenimports=hidden, hookspath=[], hooksconfig={}, runtime_hooks=[],
-    excludes=["tests", "pytest", "fitz", "PyQt5", "PyQt6", "tkinter"],
-    noarchive=False,
-)
+# An inherited Codex/Poppler PATH otherwise contributes a conflicting icuuc.dll
+# (renamed ICU 78 exports) instead of the Windows ICU shim expected by Qt.
+with isolated_dll_search():
+    a = Analysis(
+        [str(root / "run_studio.py")], pathex=[str(root)], binaries=binaries, datas=datas,
+        hiddenimports=hidden, hookspath=[], hooksconfig={}, runtime_hooks=[],
+        excludes=["tests", "pytest", "fitz", "PyQt5", "PyQt6", "tkinter"],
+        noarchive=False,
+    )
+assert_binary_sources(a.binaries)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="SaberStudio", debug=False,
           bootloader_ignore_signals=False, strip=False, upx=False, console=False,

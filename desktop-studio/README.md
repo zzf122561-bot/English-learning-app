@@ -54,6 +54,8 @@ pwsh -NoProfile -File tools/build.ps1
 
 构建入口 `SaberStudio.spec` 为 Windows onedir/windowed，显式收集外部脚本所需 docx/lxml、Kokoro/Misaki、英文 spaCy 模型、espeak-ng 与固定模型资源。保留所有安装依赖的 metadata 及其中 license/notice 目录，并随包附 `licenses/THIRD_PARTY_NOTICES.md`；Kokoro Apache 全文位于其 dist-info/licenses。窗口化子进程通过继承 pipe HANDLE 恢复 UTF-8 stdin/stdout/stderr；源码级 pipe 与默认资源路径验证已完成，真实 bootloader、随包模型与全部原生依赖仍以总控构建结果为准。`verify_frozen.py --skip-tts` 仅为部分 smoke，不满足离线生成门槛。
 
+Analysis 使用受限的构建进程 PATH 和原生文件来源检查，避免继承的 Codex/Poppler/libheif DLL 混入 Qt 依赖；该环境仅在 Analysis 期间生效，随后恢复。另显式收集 phonemizer 所需 `language_tags/data/json` 全部静态表。依赖收集策略变动后使用新 BuildId/缓存目录，不沿用旧 Analysis 缓存。诊断与增量证据见 STATUS。
+
 总控还需在不依赖开发 Python/PATH 的目录中检查可见窗口、实际交互、音频输出和外部资源路径，再进行两端学习包接线及用户验收。打包时保留依赖随附许可证；本模块未执行正式构建、Git 或发布。
 
 实现参考 [Qt QMediaPlayer 文档](https://doc.qt.io/qtforpython-6/PySide6/QtMultimedia/QMediaPlayer.html)、[PyInstaller hooks 文档](https://pyinstaller.org/en/stable/hooks.html) 与 [Kokoro 官方代码](https://github.com/hexgrad/kokoro)。
