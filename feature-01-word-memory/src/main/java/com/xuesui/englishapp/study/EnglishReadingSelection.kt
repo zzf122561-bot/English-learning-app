@@ -10,9 +10,9 @@ internal data class ReadingRequest(
 internal fun wordMemoryDocumentId(notebookId: Long): String = "word-memory:$notebookId"
 
 internal fun readingSelectionNotice(paragraphIndex: Int?, sentenceText: String?): String = when {
-    paragraphIndex == null -> "朗读范围已选为全文，请点击下方“生成朗读”。"
-    sentenceText == null -> "朗读范围已选为第 ${paragraphIndex + 1} 段，请点击下方“生成朗读”。"
-    else -> "朗读范围已选为第 ${paragraphIndex + 1} 段中的一句，请点击下方“生成朗读”。"
+    paragraphIndex == null -> "朗读范围：全文。"
+    sentenceText == null -> "朗读范围：第 ${paragraphIndex + 1} 段。"
+    else -> "朗读范围：第 ${paragraphIndex + 1} 段中的一句。"
 }
 
 internal fun buildReadingRequest(

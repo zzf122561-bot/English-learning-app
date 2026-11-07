@@ -8,12 +8,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [NotebookEntity::class, StudySegmentEntity::class, TargetEntity::class],
-    version = 2,
+    entities = [NotebookEntity::class, StudySegmentEntity::class, TargetEntity::class, NotebookArticleIdEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class WordMemoryDatabase : RoomDatabase() {
     abstract fun notebookDao(): NotebookDao
+    internal abstract fun notebookIdentityDao(): NotebookIdentityDao
 
     companion object {
         @Volatile private var instance: WordMemoryDatabase? = null
@@ -24,7 +25,7 @@ abstract class WordMemoryDatabase : RoomDatabase() {
                     context.applicationContext,
                     WordMemoryDatabase::class.java,
                     "word-memory.db",
-                ).addMigrations(MIGRATION_1_2)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
@@ -34,6 +35,20 @@ abstract class WordMemoryDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE notebooks ADD COLUMN fontLevel INTEGER NOT NULL DEFAULT 5",
                 )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS notebook_article_ids (
+                        notebookId INTEGER NOT NULL,
+                        articleId TEXT,
+                        PRIMARY KEY(notebookId),
+                        FOREIGN KEY(notebookId) REFERENCES notebooks(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notebook_article_ids_articleId ON notebook_article_ids(articleId)")
             }
         }
     }

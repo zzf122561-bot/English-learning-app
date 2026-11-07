@@ -18,6 +18,13 @@ interface NotebookDao {
     @Query("SELECT * FROM study_segments WHERE notebookId = :notebookId ORDER BY position")
     fun observeSegments(notebookId: Long): Flow<List<StudySegmentWithTargets>>
 
+    @Query("SELECT * FROM notebooks WHERE id = :notebookId")
+    suspend fun getNotebook(notebookId: Long): NotebookEntity?
+
+    @Transaction
+    @Query("SELECT * FROM study_segments WHERE notebookId = :notebookId ORDER BY position")
+    suspend fun getSegments(notebookId: Long): List<StudySegmentWithTargets>
+
     @Insert
     suspend fun insertNotebook(notebook: NotebookEntity): Long
 
