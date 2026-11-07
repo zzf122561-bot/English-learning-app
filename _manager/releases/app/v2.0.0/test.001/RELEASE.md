@@ -1,6 +1,6 @@
 # saber 2.0.0 / test.001
 
-2026-11-08 总控从干净提交 `4691ae100378f6e837e30fad2a36414df081f9b9` 构建并签名。状态：**自动构建及产物检查通过，等待双端真实学习包补充验证与用户覆盖安装验收**；没有创建正式标签。
+2026-11-08 总控从干净提交 `4691ae100378f6e837e30fad2a36414df081f9b9` 构建并签名。状态：**自动构建、产物检查和真实Studio两段包的JVM互通通过，等待用户覆盖安装验收**；没有创建正式标签。电脑冻结程序与完整长文仍需各自运行证据。
 
 产物与完整身份以本目录 `ARTIFACT.json` 为准：`saber-v2.0.0-test.001-4691ae1.apk`，114,561,401 bytes，SHA-256 `9495d5e0c144698acb3ac0bd91a8758ddf3442bc5824b7479a8c51f803397f77`。文件在 `_manager/artifacts/app/v2.0.0/test.001/`，不进入 Git。
 
@@ -18,6 +18,8 @@
 
 包名 `com.xuesui.englishapp`、versionName `2.0.0`、versionCode `10`、minSdk29、应用名/图标、v2签名及原证书连续性、16KiB ZIP对齐、两本内置词典资源SHA均通过。唯一前台服务为纯媒体播放；权限清单、原生库白名单和模型/生成入口排除通过，详见 ARTIFACT。模块边界为1 Application / 4 Library。
 
-## 用户设备验收
+## 真实学习包互通补充与待用户设备验收
+
+2026-11-08 补充真实包互通：Kokoro断点恢复后由Studio实际导出的2段 `synthetic-resumed.saber.zip`（583,701 bytes；SHA-256 `a4b39a4a3026e2355491367318b0bda5db15f9fb6a26bc34985f6ad4516cad9f`）交给手机生产 PackageValidator/MediaStore，定向 `StudioPackageInteropTest` 1项通过、0失败/错误/跳过，Gradle37s。验证完整校验/安装、共同身份与干净英文哈希、重复包保留学习ID/状态、完整播放列表。源码与归档APK的媒体生产实现相同，仅追加测试；未重建不同二进制。证据 `_manager/local/dual-end-interop/studio-to-kotlin.log` 及模块该测试XML；没有运行实际Android数据库/文件选择/播放器。
 
 覆盖安装，不卸载旧 saber。核对旧文章、默写、阅读位置、字号与词典仍在；先导入少量段落学习包，再验证全文包。检查重复导入保留进度、损坏包拒绝且旧内容仍可用、本段结束即停/全文顺播、沉浸页进度/倍速/切段、锁屏与通知栏、耳机拔出和查词返回。检查删除文章后的音频空间回收与旧生成模型清理。当前没有真实Android设备或模拟器运行结果，以上均未标记通过。

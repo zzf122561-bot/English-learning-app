@@ -2,7 +2,11 @@
 
 ## 2026-11-07 双端重构实施中
 
-手机saber2.0.0 test.001已从干净4691ae1签名归档，114,561,401 bytes；产物证据及未完成设备验收只维护于 [发布记录](releases/app/v2.0.0/test.001/RELEASE.md)。在整包验证与41844c6检查点之后，根工作区244份旧生成源码/宿主/构建资产按用户“替换后再删”退出，边界检查继续通过。旧Qwen独立工作树/对话等待新候选用户验收；电脑冻结包与实际学习包互通仍在进行。
+手机saber2.0.0 test.001已从干净4691ae1签名归档，114,561,401 bytes；产物、真实Studio两段包→手机生产校验/安装/重复导入JVM证据及未完成设备验收只维护于 [发布记录](releases/app/v2.0.0/test.001/RELEASE.md)。在整包验证与41844c6检查点之后，根工作区244份旧生成源码/宿主/构建资产按用户“替换后再删”退出，边界检查继续通过。旧Qwen独立工作树/对话等待新候选用户验收。
+
+Studio源码24eb07e已集成f3ad1bc，模块/真实两段恢复/原生GUI/导出版面证据沿用desktop-studio/STATUS.md。干净隔离112依赖安装及PyInstaller短路径目录构建已通过；首次长路径COLLECT失败保留日志。冻结程序外部Skill接口、DOCX导入、PDF/DOCX/CSV/XLSX导出实际成功，但GUI QtWidgets DLL加载和worker language_tags数据遗漏使完整运行门槛未通过，按desktop-studio/MANAGER_LINK.md定向续派修复；不得交付为可用桌面候选。失败证据位于该功能工作树`.local/frozen-smoke-09cb50aa/`。全118段中断恢复与完整包验证待修复后执行，不把源码测试代替独立程序运行。
+
+以下为已接收的实施过程记录，涉及“等待/待编译”等措辞表示当时状态，当前结果以上方和对应发布记录为准。
 
 2026-11-08 媒体模块0.1.0已交付，提交d1ca2d0并合并6a07c67；54项JVM/Android源码编译/纯媒体AAR证据直接沿用feature-03-media/STATUS.md。根宿主实际接线与新增音频删除重试队列共24项JVM通过（1m22s，91任务；App androidTest=NO-SOURCE），边界1 Application/4 Library/generationRuntime=0。首次集成暴露AGP9.3资产排除DSL不兼容，已使用实际API的androidResources与模型目录门禁修正后通过。删除事件补充已提交333f767并合并，新增6项测试/Android编译证据沿用，宿主已接回调；实际Studio包互通另加定向测试，未把合成包证据当作真实两端完成。启动恢复由宿主ViewModel显式调用recoverStudyPackages并串行清理，不与Compose Host重复执行。
 

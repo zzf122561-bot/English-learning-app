@@ -39,3 +39,15 @@ Kokoro 按原试听路径/依赖锁使用本地 config/weight/voice，核对已�
 - 冻结版没有用户设置覆盖时默认使用发行目录内模型（可采用 `sys._MEIPASS/models/kokoro`），开发版继续使用现有固定资源路径。用户显式设置路径与任务已有冻结快照仍保持含义，不悄悄更改已排队任务。
 - Skill 脚本和唯一词库继续使用已批准的外部固定路径，不打包另一份。模型、依赖许可必须随目录保留。
 - 最小测试验证默认冻结/开发路径选择与用户配置优先级；不要重复原模块测试。你只调整本模块的 spec/配置/必要测试并交接，总控执行正式构建与真实冻结运行。可额外只读本根文件精确路径以接收此补充；其他权限不变。
+
+同日总控首次执行 setup-build 失败，证据在你本模块 `.local/setup-build.log`：requirements.lock 全局 extra-index 把普通 certifi 限定到 PyTorch 镜像，uv first-index 找不到锁定版本。请仅调整依赖来源/搭建脚本：删除全局 PyTorch extra-index，使用已安装uv支持的 `uv pip sync --torch-backend cpu`，普通依赖保持PyPI、Torch固定CPU来源，全部已锁定版本不变。官方依据 https://docs.astral.sh/uv/guides/integration/pytorch/ ，本机 `uv pip sync --help` 已核对支持cpu。不要使用unsafe-best-match或随意降级；可做解析/小范围验证，不重跑产品功能。总控再执行干净环境安装/冻结构建。
+
+## 2026-11-08 冻结窗口 Qt 加载修复
+
+总控已从干净提交 24eb07edd844cd6a4805c96b13bf84d107ec1df6 成功构建目录，因长路径失败改用较短根输出；原失败证据保留。冻结门禁在 `.local/frozen-smoke-09cb50aa/gui.log` 报 `DLL load failed while importing QtWidgets: 找不到指定的程序。`，外部 Skill capabilities/upsert/query 和 DOCX 导入已通过，GUI 提前退出，尚未做冻结生成。
+
+本次仅定位并修复冻结 PySide6/Qt 依赖收集或加载冲突，不重审队列/文档/导出/解析器。可读你自己的 desktop-studio/.local/build-venv、build-cache、frozen-smoke-09cb50aa；额外只读根 `_manager/local/studio-build/24eb07e-t1/SaberStudio/` 整个候选目录和 `_manager/local/studio-build-24eb07e-t1.log`、`_manager/tools/build-studio.ps1`。可在自己模块 `.local` 用隔离副本做最小 DLL/导入诊断；不得修改总控候选或绕过平台执行审核。只有确认新调用链需要才调整 spec/依赖定位/必要测试，不随意升级或降级锁定依赖。总控同时单独验证冻结 worker，你不重复执行其任务。
+
+回复仍为 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`，报告具体根因、最小改动、验证边界和重打包要求，随后停止；不执行 Git、不发布目录或 APK。
+
+同次冻结组件验证补充：四种导出 PDF/DOCX/CSV/XLSX 均实际成功，证据为 `.local/frozen-smoke-09cb50aa/COMPONENT_RESULT.json`。worker 因缺失 `_internal/language_tags/data/json/index.json` 将首段记为 failed，第二段 pending；完整包导出正确拒绝。允许本次同时补 phonemizer/language_tags 必需静态数据收集，以及由真实冻结运行暴露的相邻依赖缺口。依然不改生成算法/业务逻辑、不重复已通过导出；总控修复后只补窗口/生成/完整包门禁。可读该隔离库仅 jobs/tasks 的状态/错误，不能扩读生产库。

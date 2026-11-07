@@ -4,13 +4,13 @@
 
 | 对话标题 | 任务 ID | 用户指定类型 | 管理状态 | 目标目录 | 工作区/分支 | 最近汇报 |
 |---|---|---|---|---|---|---|
-| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0 开发中 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio`；GPT-6.1 Sol / Max | 2026-11-07：初始化工具从旧main建树的缺口已修复，0917d1f就绪并续派 |
-| 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0已集成，补真实包互通测试 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media`；GPT-6.1 Sol / Max | 2026-11-08：d1ca2d0/6a07c67；54项模块证据沿用，无设备验收 |
+| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0源码已集成，定向修复冻结依赖 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio`；GPT-6.1 Sol / Max | 2026-11-08：24eb07e/f3ad1bc；模块61项证据沿用，冻结Qt/data缺口见MANAGER_LINK |
+| 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0已集成，停止等待设备反馈 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media`；GPT-6.1 Sol / Max | 2026-11-08：d1ca2d0/6a07c67；54项模块证据及实际Studio包互通1项通过，无设备验收 |
 | 总纲 | `01a024cb-1fba-7b23-a357-67eb2ad592b4` | `manager` | 总控 | 项目根目录与 `_manager` | `master` | 2026-08-24 |
-| 功能1 | 当前：`01a02f8c-2b77-7360-9d8f-56d7faa11773`；交接前：`01a024d0-fa64-7382-96e0-920fec364fc5` | `app-feature` | v0.8.0已集成，补删除事件 | `feature-01-word-memory` | `C:\Users\zzf86\.codex\worktrees\d2f2\Codex_EnglishApp` / `codex/1` | 2026-11-08：49970c3/0dd5ba1；新增10项与Android编译证据沿用，设备未执行 |
+| 功能1 | 当前：`01a02f8c-2b77-7360-9d8f-56d7faa11773`；交接前：`01a024d0-fa64-7382-96e0-920fec364fc5` | `app-feature` | v0.8.0含删除事件已集成，停止等待设备反馈 | `feature-01-word-memory` | `C:\Users\zzf86\.codex\worktrees\d2f2\Codex_EnglishApp` / `codex/1` | 2026-11-08：49970c3及333f767；新增10+6项与Android编译证据沿用，设备未执行 |
 | 功能2：词典 | `01a02fd4-7dcb-7882-aad0-0ed84ad3254c` | `app-feature`（用户于 2026-08-24 明确指定） | v0.3.0已随saber1.4.0 test.001交付，停止等待设备反馈 | `feature-02-dictionary` | `C:\Users\zzf86\.codex\worktrees\b83b\Codex_EnglishApp` / `codex/feature-02-dictionary` | 2026-11-07：6402e84/bb21814；模块证据见STATUS，设备未执行 |
 | GitHub同步：EnglishApp | `01a0a8b9-837e-7252-935f-8c92ce0cdb1b` | `github-sync`（用户于 2026-09-16 明确指定） | 本次主线同步成功，停止等待新授权 | 不维护项目文件 | `C:\Users\zzf86\.codex\worktrees\299f\Codex_EnglishApp` / detached只读工作区 | 2026-11-07：远端`main=3a23ae5`；仅主线，无其他引用/附件；完整回执见GITHUB_SYNC_LOG |
-| 英语语境短文生成器 | `01a024f4-f059-7dd1-a10f-04bbc4211e7b` | `skill` | 用户限定授权的迁移与格式契约已完成，仍独立Skill | `short-story-generator` → `D:/CodexData/skills/english-vocabulary-story`；唯一库见HANDOFF | 不纳入本仓库 | 2026-10-14：总控从MANAGER_OUTBOX接收完整报告；保留消息平台拒绝记录；当前等待 |
+| 英语语境短文生成器 | `01a024f4-f059-7dd1-a10f-04bbc4211e7b` | `skill` | 用户限定授权Studio接口已完成，仍独立Skill | `short-story-generator` → `D:/CodexData/skills/english-vocabulary-story`；唯一库见HANDOFF | 不纳入本仓库 | 2026-11-08：从授权MANAGER_OUTBOX接收7操作/11新+6旧组隔离测试；保留消息平台拒绝；生产库不变，当前等待 |
 | 本地模型验证：Qwen语音 | `01a0fd10-c97b-7110-abab-9a56c6f3794b` | `app-feature`（2026-10-03用户追加批准正式语音内嵌，保留独立测试App） | 已退出开发；根旧源码已被纯媒体替代，工作树/对话待新候选验收后清理 | `experiments/tts-device-probe`（同一Library供双宿主使用） | `C:\Users\zzf86\.codex\worktrees\5551\Codex_EnglishApp` / `codex/model-probe`；GPT-6-astra / xhigh | 2026-11-07：b01f3f1/4344e08；第15节完整收据沿用，无速度/设备验收 |
 
 ## 交接审计
