@@ -8,7 +8,7 @@
 
 - 运行环境、下载权重、临时文件：`_manager/local/pc-tts-audition/`，全部 Git 忽略。
 - 试听产物：`_manager/artifacts/pc-tts/2026-11-07-audition001/`，全部 Git 忽略。
-- 第一段只复用已授权的 `_manager/probes/tts-device/app/src/main/assets/probe-sample.txt`，68 词且已去学习编号；另外两段是本实验的合成对话/数字长句样例，50/83 词。两个引擎使用完全相同的输入。
+- 第一段只复用已授权的 68 词去编号样例；原位置为 `_manager/probes/tts-device/app/src/main/assets/probe-sample.txt`，2026-11-08 旧宿主退出后保留到 `_manager/local/pc-tts-audition/probe-sample.txt`。另外两段是本实验的合成对话/数字长句样例，50/83 词。既有 samples.json 和试听证据保留，两个引擎使用完全相同的输入。
 - 不读取 Skill 词库或其他故事；不把私有样例、音频或模型提交 Git、上传服务。下载请求只有公开软件和模型文件，合成时禁用 Python socket 连接及模型联网查找。
 - 当前状态：两套模型各三段成功，离线 HTML 与 ZIP 已生成；等待用户试听。声音自然度与内容正确性尚未验收，不宣称已取代手机语音。
 

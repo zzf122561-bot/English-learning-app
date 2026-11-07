@@ -11,7 +11,7 @@
 | 功能2：词典 | `01a02fd4-7dcb-7882-aad0-0ed84ad3254c` | `app-feature`（用户于 2026-08-24 明确指定） | v0.3.0已随saber1.4.0 test.001交付，停止等待设备反馈 | `feature-02-dictionary` | `C:\Users\zzf86\.codex\worktrees\b83b\Codex_EnglishApp` / `codex/feature-02-dictionary` | 2026-11-07：6402e84/bb21814；模块证据见STATUS，设备未执行 |
 | GitHub同步：EnglishApp | `01a0a8b9-837e-7252-935f-8c92ce0cdb1b` | `github-sync`（用户于 2026-09-16 明确指定） | 本次主线同步成功，停止等待新授权 | 不维护项目文件 | `C:\Users\zzf86\.codex\worktrees\299f\Codex_EnglishApp` / detached只读工作区 | 2026-11-07：远端`main=3a23ae5`；仅主线，无其他引用/附件；完整回执见GITHUB_SYNC_LOG |
 | 英语语境短文生成器 | `01a024f4-f059-7dd1-a10f-04bbc4211e7b` | `skill` | 用户限定授权的迁移与格式契约已完成，仍独立Skill | `short-story-generator` → `D:/CodexData/skills/english-vocabulary-story`；唯一库见HANDOFF | 不纳入本仓库 | 2026-10-14：总控从MANAGER_OUTBOX接收完整报告；保留消息平台拒绝记录；当前等待 |
-| 本地模型验证：Qwen语音 | `01a0fd10-c97b-7110-abab-9a56c6f3794b` | `app-feature`（2026-10-03用户追加批准正式语音内嵌，保留独立测试App） | 0.5.0已随主App与独立测试包交付，停止等待设备反馈 | `experiments/tts-device-probe`（同一Library供双宿主使用） | `C:\Users\zzf86\.codex\worktrees\5551\Codex_EnglishApp` / `codex/model-probe`；GPT-6-astra / xhigh | 2026-11-07：b01f3f1/4344e08；第15节完整收据沿用，无速度/设备验收 |
+| 本地模型验证：Qwen语音 | `01a0fd10-c97b-7110-abab-9a56c6f3794b` | `app-feature`（2026-10-03用户追加批准正式语音内嵌，保留独立测试App） | 已退出开发；根旧源码已被纯媒体替代，工作树/对话待新候选验收后清理 | `experiments/tts-device-probe`（同一Library供双宿主使用） | `C:\Users\zzf86\.codex\worktrees\5551\Codex_EnglishApp` / `codex/model-probe`；GPT-6-astra / xhigh | 2026-11-07：b01f3f1/4344e08；第15节完整收据沿用，无速度/设备验收 |
 
 ## 交接审计
 
