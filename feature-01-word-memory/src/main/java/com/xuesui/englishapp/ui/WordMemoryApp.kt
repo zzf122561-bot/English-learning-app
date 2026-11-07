@@ -46,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -88,8 +87,6 @@ import com.xuesui.englishapp.study.buildReadingRequest
 import com.xuesui.englishapp.study.deliverReadingRequest
 import com.xuesui.englishapp.study.findLatinWordAtOffset
 import com.xuesui.englishapp.study.prepareReadingParagraph
-import com.xuesui.englishapp.study.readingSelectionNotice
-import com.xuesui.englishapp.study.splitEnglishSentences
 import com.xuesui.englishapp.study.wordMemoryDocumentId
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -111,6 +108,7 @@ fun WordMemoryApp(
         englishParagraphs: List<String>,
         paragraphIndex: Int?,
     ) -> Unit)?,
+    onImportStudyPackage: (() -> Unit)?,
 ) {
     val notebooks by model.notebooks.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeNotebook by model.activeNotebook.collectAsStateWithLifecycle(initialValue = null)
@@ -128,6 +126,7 @@ fun WordMemoryApp(
             onOpen = model::openNotebook,
             onRename = model::renameNotebook,
             onDelete = model::deleteNotebook,
+            onImportStudyPackage = onImportStudyPackage,
         )
     } else {
         StudyScreen(
@@ -172,6 +171,7 @@ fun WordMemoryApp(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibraryScreen(
     notebooks: List<NotebookEntity>,
@@ -179,6 +179,7 @@ internal fun LibraryScreen(
     onOpen: (Long) -> Unit,
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
+    onImportStudyPackage: (() -> Unit)? = null,
 ) {
     var renameTarget by remember { mutableStateOf<NotebookEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<NotebookEntity?>(null) }
@@ -205,10 +206,23 @@ internal fun LibraryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = onImport, modifier = Modifier.testTag("import-notebook")) {
-                            Icon(Icons.Rounded.Add, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("导入 Word 笔记本")
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(onClick = onImport, modifier = Modifier.testTag("import-notebook")) {
+                                Icon(Icons.Rounded.Add, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("导入 Word 文档")
+                            }
+                            onImportStudyPackage?.let { importPackage ->
+                                OutlinedButton(
+                                    onClick = importPackage,
+                                    modifier = Modifier.testTag("import-study-package"),
+                                ) {
+                                    Text("导入学习包（含音频）")
+                                }
+                            }
                         }
                     }
                 }
@@ -416,9 +430,8 @@ internal fun StudyScreen(
     }
     val currentReadingRequested by rememberUpdatedState(onReadingRequested)
     var selectedParagraphIndex by rememberSaveable(notebook.id) { mutableIntStateOf(FULL_ARTICLE_SELECTION) }
-    var selectedSentenceText by rememberSaveable(notebook.id) { mutableStateOf<String?>(null) }
     var selectionNotice by remember(notebook.id) { mutableStateOf<String?>(null) }
-    val submitReadingRequest = { paragraphIndex: Int?, sentenceText: String? ->
+    val submitReadingRequest = { paragraphIndex: Int? ->
         if (readingPreparationError != null) {
             selectionNotice = readingPreparationError
         } else {
@@ -426,7 +439,7 @@ internal fun StudyScreen(
                 title = notebook.title,
                 englishParagraphs = englishParagraphs,
                 paragraphIndex = paragraphIndex,
-                sentenceText = sentenceText,
+                sentenceText = null,
                 inlineContentAvailable = readingContent != null,
                 onReadingRequested = currentReadingRequested,
             )
@@ -434,8 +447,7 @@ internal fun StudyScreen(
                 request == null -> selectionNotice = "无法选择此朗读范围，请重新选择。"
                 readingContent != null -> {
                     selectedParagraphIndex = request.paragraphIndex ?: FULL_ARTICLE_SELECTION
-                    selectedSentenceText = request.sentenceText
-                    selectionNotice = readingSelectionNotice(request.paragraphIndex, request.sentenceText)
+                    selectionNotice = null
                 }
             }
         }
@@ -444,7 +456,6 @@ internal fun StudyScreen(
         notebook.title,
         englishParagraphs,
         selectedParagraphIndex,
-        selectedSentenceText,
     ) {
         if (englishParagraphs.isEmpty()) {
             null
@@ -453,14 +464,13 @@ internal fun StudyScreen(
                 title = notebook.title,
                 englishParagraphs = englishParagraphs,
                 paragraphIndex = selectedParagraphIndex.takeIf { it >= 0 },
-                sentenceText = selectedSentenceText,
+                sentenceText = null,
             )
         }
     }
-    LaunchedEffect(notebook.id, englishParagraphs, selectedParagraphIndex, selectedSentenceText) {
+    LaunchedEffect(notebook.id, englishParagraphs, selectedParagraphIndex) {
         if (englishParagraphs.isNotEmpty() && selectedReadingRequest == null) {
             selectedParagraphIndex = FULL_ARTICLE_SELECTION
-            selectedSentenceText = null
             selectionNotice = "文章内容已更新，朗读范围已重置为全文。"
         }
     }
@@ -475,10 +485,9 @@ internal fun StudyScreen(
                 notebook = notebook,
                 englishParagraphs = englishParagraphs,
                 documentId = wordMemoryDocumentId(notebook.id),
-                readingContentAvailable = readingContent != null,
                 playbackControl = playbackControl,
                 onBack = onBack,
-                onGenerateFull = { submitReadingRequest(null, null) },
+                onReadFull = { submitReadingRequest(null) },
                 onShowFontDialog = { showFontDialog = true },
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -494,12 +503,8 @@ internal fun StudyScreen(
                             fontLevel = displayedFontLevel,
                             onLookupRequested = onLookupRequested,
                             paragraphIndex = paragraphIndex,
-                            readingParagraphText = englishParagraphs.getOrNull(paragraphIndex).orEmpty(),
                             readingEnabled = readingPreparationError == null,
-                            inlineSelectionEnabled = readingContent != null,
-                            onReadingRequested = { sentenceText ->
-                                submitReadingRequest(paragraphIndex, sentenceText)
-                            },
+                            onReadingRequested = { submitReadingRequest(paragraphIndex) },
                             playbackControl = if (playbackControl != null && readingPreparationError == null) {
                                 {
                                     playbackControl(
@@ -576,7 +581,6 @@ private fun StudyHeader(
     notebook: NotebookEntity,
     documentId: String,
     englishParagraphs: List<String>,
-    readingContentAvailable: Boolean,
     playbackControl: (@Composable (
         documentId: String,
         title: String,
@@ -584,10 +588,9 @@ private fun StudyHeader(
         paragraphIndex: Int?,
     ) -> Unit)?,
     onBack: () -> Unit,
-    onGenerateFull: () -> Unit,
+    onReadFull: () -> Unit,
     onShowFontDialog: () -> Unit,
 ) {
-    var generationMenuExpanded by remember(documentId) { mutableStateOf(false) }
     BoxWithConstraints(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
     ) {
@@ -629,30 +632,6 @@ private fun StudyHeader(
                 ) {
                     Text("Aa", fontWeight = FontWeight.Bold)
                 }
-                if (playbackControl != null) {
-                    Box {
-                        IconButton(
-                            onClick = { generationMenuExpanded = true },
-                            modifier = Modifier.testTag("full-reading-menu"),
-                            enabled = englishParagraphs.isNotEmpty(),
-                        ) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "更多朗读操作")
-                        }
-                        DropdownMenu(
-                            expanded = generationMenuExpanded,
-                            onDismissRequest = { generationMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("生成全文") },
-                                onClick = {
-                                    generationMenuExpanded = false
-                                    onGenerateFull()
-                                },
-                                modifier = Modifier.testTag("generate-full-reading"),
-                            )
-                        }
-                    }
-                }
             }
             Spacer(Modifier.height(8.dp))
             Box(
@@ -661,10 +640,10 @@ private fun StudyHeader(
             ) {
                 if (playbackControl == null) {
                     TextButton(
-                        onClick = onGenerateFull,
+                        onClick = onReadFull,
                         enabled = englishParagraphs.isNotEmpty(),
                     ) {
-                        Text(if (readingContentAvailable) "选全文" else "全文朗读")
+                        Text("全文朗读")
                     }
                 } else if (englishParagraphs.isNotEmpty()) {
                     playbackControl(documentId, notebook.title, englishParagraphs, null)
@@ -682,10 +661,8 @@ private fun StudySegment(
     fontLevel: Int,
     onLookupRequested: (String) -> Unit,
     paragraphIndex: Int,
-    readingParagraphText: String,
     readingEnabled: Boolean,
-    inlineSelectionEnabled: Boolean,
-    onReadingRequested: (String?) -> Unit,
+    onReadingRequested: () -> Unit,
     playbackControl: (@Composable () -> Unit)? = null,
 ) {
     val segment = data.segment
@@ -697,7 +674,6 @@ private fun StudySegment(
     )
     var draft by remember(segment.id, segment.dictationText) { mutableStateOf(segment.dictationText) }
     var englishLayout by remember(segment.id, segment.englishText) { mutableStateOf<TextLayoutResult?>(null) }
-    var showReadingDialog by remember(segment.id) { mutableStateOf(false) }
     val currentLookupRequested by rememberUpdatedState(onLookupRequested)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val horizontalPadding = WordMemoryLayout.horizontalPaddingDp(maxWidth.value.toInt()).dp
@@ -767,6 +743,8 @@ private fun StudySegment(
                     onVisibilityChange = onVisibilityChange,
                     playbackControl = playbackControl,
                     paragraphIndex = paragraphIndex,
+                    readingEnabled = readingEnabled,
+                    onReadingRequested = onReadingRequested,
                 )
                 if (segment.chineseVisible) {
                     Spacer(Modifier.height(16.dp))
@@ -781,29 +759,7 @@ private fun StudySegment(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(
-                    Modifier.fillMaxWidth().testTag("segment-generation-row-$paragraphIndex"),
-                ) {
-                    Text(
-                        "生成范围",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Box(
-                        Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        TextButton(
-                            onClick = { showReadingDialog = true },
-                            modifier = Modifier.testTag("paragraph-reading-$paragraphIndex"),
-                            enabled = readingEnabled,
-                        ) {
-                            Text(if (inlineSelectionEnabled) "选择本段或单句" else "朗读本段或单句")
-                        }
-                    }
-                }
+                Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it; onDictationChange(it) },
@@ -816,17 +772,6 @@ private fun StudySegment(
             }
         }
     }
-    if (showReadingDialog) {
-        ReadingSelectionDialog(
-            paragraphText = readingParagraphText,
-            inlineSelectionEnabled = inlineSelectionEnabled,
-            onDismiss = { showReadingDialog = false },
-            onConfirm = { sentenceText ->
-                onReadingRequested(sentenceText)
-                showReadingDialog = false
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -836,6 +781,8 @@ private fun SegmentTranslationActions(
     onVisibilityChange: (Boolean) -> Unit,
     playbackControl: (@Composable () -> Unit)?,
     paragraphIndex: Int,
+    readingEnabled: Boolean,
+    onReadingRequested: () -> Unit,
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().testTag("segment-primary-actions-$paragraphIndex"),
@@ -853,71 +800,16 @@ private fun SegmentTranslationActions(
             Spacer(Modifier.width(8.dp))
             Text(if (chineseVisible) "隐藏本段中文" else "显示本段中文")
         }
-        playbackControl?.invoke()
-    }
-}
-
-@Composable
-private fun ReadingSelectionDialog(
-    paragraphText: String,
-    inlineSelectionEnabled: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (String?) -> Unit,
-) {
-    val sentences = remember(paragraphText) { splitEnglishSentences(paragraphText) }
-    var selectedSentenceIndex by remember(paragraphText) { mutableIntStateOf(-1) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("选择朗读范围") },
-        text = {
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                item {
-                    ReadingChoice(
-                        selected = selectedSentenceIndex == -1,
-                        label = "本段",
-                        content = paragraphText,
-                        onClick = { selectedSentenceIndex = -1 },
-                    )
-                }
-                itemsIndexed(sentences) { index, sentence ->
-                    ReadingChoice(
-                        selected = selectedSentenceIndex == index,
-                        label = "第 ${index + 1} 句",
-                        content = sentence,
-                        onClick = { selectedSentenceIndex = index },
-                    )
-                }
-            }
-        },
-        confirmButton = {
+        if (playbackControl != null) {
+            playbackControl()
+        } else {
             TextButton(
-                onClick = { onConfirm(sentences.getOrNull(selectedSentenceIndex)) },
-                modifier = Modifier.testTag("reading-selection-confirm"),
+                onClick = onReadingRequested,
+                modifier = Modifier.testTag("paragraph-reading-$paragraphIndex"),
+                enabled = readingEnabled,
             ) {
-                Text(if (inlineSelectionEnabled) "确认范围" else "开始朗读")
+                Text("本段朗读")
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-    )
-}
-
-@Composable
-private fun ReadingChoice(
-    selected: Boolean,
-    label: String,
-    content: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(4.dp))
-            Text(content, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

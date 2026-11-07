@@ -19,7 +19,8 @@ fun WordMemoryFeature(
         title: String,
         englishParagraphs: List<String>,
         paragraphIndex: Int?,
-    ) -> Unit)? = null
+    ) -> Unit)? = null,
+    onImportStudyPackage: (() -> Unit)? = null
 )
 ```
 
@@ -27,7 +28,7 @@ fun WordMemoryFeature(
 
 学习英文正文中长按 Unicode Latin 单词时，功能模块通过 `onLookupRequested` 回传保留原始大小写和字符的普通 `String`。默认空回调保证原有 `WordMemoryFeature()` 调用继续有效；功能模块不创建词典页面或持有根 App 导航。
 
-`onReadingRequested` 只回传笔记本标题、按存储段落顺序排列的英文朗读文本，以及可选的零起始段落索引和句子朗读文本：
+`onReadingRequested` 保留旧签名，只回传笔记本标题、按存储段落顺序排列的英文朗读文本，以及可选的零起始段落索引和句子朗读文本：
 
 - 全文：`paragraphIndex = null`、`sentenceText = null`；
 - 整段：`paragraphIndex` 为有效索引、`sentenceText = null`；
@@ -42,38 +43,69 @@ fun WordMemoryFeature(
 
 该回调默认为空实现，因此旧的无参或仅查词调用仍可继续编译。功能1不暴露语音枚举或引擎类型，不调用系统 TTS，也不负责朗读页面导航。
 
-`readingContent` 用于将宿主的生成与播放控件注入原学习页底部：
+v0.8.0 起手机退出语音生成。`readingContent` 保留同一公共签名，用于将宿主纯播放器注入原学习页底部：
 
 - `documentId` 稳定为 `word-memory:<notebook.id>`，重命名不改变身份，不同笔记本不共用身份；
-- 有注入槽时，全文/整段/单句入口只更新当前页的朗读范围，不调用 `onReadingRequested`；
-- 槽位为 `null` 时，完整保留 v0.4.0 的 `onReadingRequested` 行为；
+- 已注入 `playbackControl` 时，顶部全文/段后本段操作直接交由该槽处理，不改变底部播放器的文章上下文；
+- 未注入播放槽时，旧全文/本段朗读入口在有 `readingContent` 时更新底部段落范围，否则调用 `onReadingRequested`；`sentenceText` 为 null；
 - 槽只在有效的 `StudyScreen` 中绘制，初始选区为全文；空加载态不传递旧文章上下文。
 
-选区只保存段落索引和句子原文，不将全文数组写入 Bundle。切换笔记本时重置为全文，旋转可恢复当前轻量选区；正文变动使原选区失效时，会回退到全文并在原页提示。
+兼容选区只保存段落索引，不将全文数组写入 Bundle。切换笔记本时重置为全文，旋转可恢复当前轻量选区；正文变动使原选区失效时，会回退到全文并在原页提示。
 
-点击范围入口只完成“当前朗读范围”选择，不自动生成或播放；功能1会在原页显示已选范围，生成/播放仍由注入槽执行。该说明不代表生成或播放链已经通过设备验证。
+“生成全文”、本段/单句生成范围选择及“请点击生成朗读”的提示均已退出手机界面。缺音频提示和播放行为由媒体控件负责，功能1不承诺未注入宿主的音频能力。
 
-`playbackControl` 是与生成范围完全独立的直接播放控件槽：
+`playbackControl` 是直接播放控件槽：
 
 - 顶部与 `Aa` 同一区域绘制一次，传入 `paragraphIndex = null`，表示按自然段顺序播放全文；
 - 每段在中文显示/隐藏操作旁绘制一次，传入该段的零起始索引；中文显隐不影响播放入口；
 - `documentId`、标题和英文段落列表与 `readingContent` 使用相同身份及同一组去编号文本；功能1不查询音频、不推断缺失状态，也不实现播放器；
-- 槽存在时，顶部更多菜单的“生成全文”只把现有底部生成范围切换为全文，不触发直接播放；每段原有“选范围”继续用于本段/单句生成；
 - 窄屏下顶部操作和“中文显隐＋播放本段”操作改为分行布局，避免宿主按钮挤压正文；
-- 槽为 `null` 时不增加这些控件，顶部旧“全文朗读/选全文”及原有回调、底部槽行为保持不变。
+- 槽为 `null` 时保留“全文朗读/本段朗读”兼容入口，不显示生成菜单或生成提示。
 
-`playbackControl` 只接收 Compose 和 Kotlin 基础类型，宿主自行提供“播放/暂停/继续”、缺音频确认及全局播放状态。单独点击生成入口不得由功能1自动启动播放。
+`playbackControl` 只接收 Compose 和 Kotlin 基础类型，宿主提供“播放/暂停/继续”、缺音频提示及全局播放状态。功能1不触发语音生成。
+
+`onImportStudyPackage` 是书架学习包导入入口的可空回调，与 Word 文件选择器分开。非 null 时显示“导入学习包（含音频）”；宿主负责选择 ZIP、调用媒体导入器和展示导入结果。入口为 null 时仍显示 Word 导入。书架通过原 Room Flow 观察外部 gateway 事务提交后的列表变化。
+
+## 文档桥接（v0.8.0）
+
+公共工厂位于 `com.xuesui.englishapp.feature`：
+
+```kotlin
+fun wordMemoryDocuments(context: Context): StudyDocumentGateway
+```
+
+它实现 `study-contracts` 的固定接口（通过本模块 `api(project(":study-contracts"))` 公开），不暴露 Room/DAO：
+
+```kotlin
+interface StudyDocumentGateway {
+    suspend fun findByArticleId(articleId: String): StudyDocumentBinding?
+    suspend fun getDocument(documentId: String): StudyDocument?
+    suspend fun importDocument(document: StudyDocument, originalFileName: String): StudyDocumentBinding
+}
+```
+
+正文协议与身份算法只以 [STUDY_PACKAGE_V1.md](../study-contracts/STUDY_PACKAGE_V1.md) 及共享 `StudyIdentity` 实现为准。桥接行为：
+
+- `documentId` 继续为 `word-memory:<notebookId>`；`articleId` 取规范化正文、目标和范围，不含标题、文件名或笔记本 ID。
+- 旧中文 `【中文译文】` 标签只在输出 DTO 副本中剥离并调整目标范围，然后调用 `normalizeDocument` 重算 NFC/换行规范化后的 UTF-16 偏移；原展示正文、目标位置和学习状态不重写。
+- 新包经 `normalizeDocument` 和严格包校验后才进入事务，不接收旧编号伪装的新包。旧 DOCX 解析及纯数字等编号兼容继续保留。
+- Room 2→3 只新增 `notebook_article_ids(notebookId PRIMARY KEY, articleId nullable)`，按 articleId 建非唯一索引，外键随笔记本级联删除；1→2 迁移仍保留并可串联。
+- 查询/导包在同一 Room 事务内补齐未建索引的旧文章，再匹配身份。重复包复用原 ID，不修改标题、文件名、时间、正文、目标、字号、位置、默写或显隐。
+- 旧重复笔记本不合并、不删除；同指纹稳定返回最小 notebookId。旧 DOCX 的“每次导入建立一本笔记本”行为仍保留，之后包导入会优先匹配已有记录。
+- 无法通过共享契约校验的旧内容保留原数据，映射记 null，不猜测身份；有效文章仍可继续匹配。`getDocument` 对不存在或无效 ID 返回 null，对存在但无效的正文报校验错误。
+- 数据库事务串行完成查找/插入；不同 gateway 实例共用同一数据库工厂，内部并发同包导入返回同一 ID。取消或异常回滚整个文档与身份写入。
+- 媒体 ZIP/音频校验、staging、恢复日志、活动音频指针和删除引用管理由宿主/媒体负责；功能1仅导入已经完整校验的 DTO。
 
 ## 宿主主题与阅读布局
 
 - `WordMemoryFeature` 不再在公共入口外层创建完整的嵌套 `MaterialTheme`；正式 App 的颜色、按钮和 Material 色阶由根宿主主题提供，功能1只读取当前 `MaterialTheme.colorScheme`。
 - 书架把导入主操作与文章列表分区；文章项显示最多两行标题、上次读到的真实段落位置、目标数、继续学习和重命名/删除次级菜单。
-- 阅读页把文章标题与工具、全文播放、段落元信息、英文正文、本段主要操作、生成范围和默写区拆开；段号、目标数、范围按钮不得与正文首行混排。
+- 阅读页把文章标题与工具、全文播放、段落元信息、英文正文、本段主要操作和默写区拆开；段号、目标数、按钮不得与正文首行混排。
 - 英文文章标题允许最多两行并使用 Serif；中文界面、按钮和说明沿用宿主 SansSerif/Material 排版。用户保存的十档文章字号继续优先，不以强制缩字解决布局问题。
 - 手机宽度小于 360dp 时使用 16dp 水平留白，其余手机使用 20dp；内容在宽屏上居中且最大约 720dp。本段中文显隐和宿主播放槽使用可换行操作区。
-- `readingContent` 仍在阅读页底部且最大 180dp；宿主的展开播放器由语音模块实现，功能1不增高该槽、不实现播放页面。
+- `readingContent` 仍在阅读页底部且最大 180dp；展开播放器由媒体模块实现，功能1不增高该槽、不实现播放页面。
 
-上述布局变化不改变任何公共回调/槽参数，也不改变 `documentId`、段落索引、选区、朗读文本或数据库语义。
+上述布局继续沿用 v0.7.0；新导包入口追加在既有公共参数末尾。
 
 ## story-docx-v1 兼容范围
 
@@ -83,6 +115,6 @@ fun WordMemoryFeature(
 
 ## 稳定性
 
-- 入口不接受其他功能的内部对象；查词、旧朗读回调、生成槽和播放槽都只使用 Compose 及 Kotlin 基础类型。
-- 数据仍写入现有 Room 数据库，名称、版本 2 和迁移语义保持不变。
+- 界面入口不接受其他功能的内部对象；查词、旧朗读回调和播放槽只使用 Compose 及 Kotlin 基础类型，文档 gateway 只使用公共契约 DTO。
+- 数据仍写入 `word-memory.db`，Room 版本3通过显式2→3迁移新增映射，不重建用户表。
 - 修改本契约必须先向总控汇报，由总控评估集成和 App 版本影响。

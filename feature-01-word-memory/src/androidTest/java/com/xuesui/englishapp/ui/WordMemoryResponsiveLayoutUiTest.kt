@@ -87,7 +87,7 @@ class WordMemoryResponsiveLayoutUiTest {
                             onFontLevelChange = {},
                             onLookupRequested = {},
                             onReadingRequested = { _, _, _, _ -> },
-                            readingContent = { _, _, _, _, _ -> Text("生成摘要") },
+                            readingContent = { _, _, _, _, _ -> Text("播放器") },
                             playbackControl = { _, _, _, paragraphIndex ->
                                 Button(
                                     onClick = {},
@@ -104,13 +104,13 @@ class WordMemoryResponsiveLayoutUiTest {
 
         composeRule.onNodeWithTag("study-title").assertIsDisplayed()
         composeRule.onNodeWithTag("font-size-control").assertIsDisplayed()
-        composeRule.onNodeWithTag("full-reading-menu").assertIsDisplayed()
+        composeRule.onNodeWithTag("full-reading-menu").assertDoesNotExist()
         composeRule.onNodeWithTag("responsive-playback-full").assertIsDisplayed()
 
         composeRule.onNodeWithTag("segment-primary-actions-0").performScrollTo()
         composeRule.onNodeWithText("显示本段中文").assertIsDisplayed()
         composeRule.onNodeWithTag("responsive-playback-0").assertIsDisplayed()
-        composeRule.onNodeWithTag("paragraph-reading-0").assertIsDisplayed()
+        composeRule.onNodeWithText("生成范围").assertDoesNotExist()
 
         val metadata = composeRule.onNodeWithTag("segment-metadata-0").fetchSemanticsNode().boundsInRoot
         val body = composeRule.onNodeWithTag("segment-english-0").fetchSemanticsNode().boundsInRoot

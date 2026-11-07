@@ -34,6 +34,7 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        getByName("test").resources.srcDir("${rootProject.projectDir}/study-contracts/fixtures")
     }
 
     packaging {
@@ -42,6 +43,7 @@ android {
 }
 
 dependencies {
+    api(project(":study-contracts"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

@@ -80,3 +80,21 @@ data class StudySegmentWithTargets(
     @Relation(parentColumn = "id", entityColumn = "segmentId")
     val targets: List<TargetEntity>,
 )
+
+@Entity(
+    tableName = "notebook_article_ids",
+    foreignKeys = [
+        ForeignKey(
+            entity = NotebookEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["notebookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("articleId")],
+)
+internal data class NotebookArticleIdEntity(
+    @PrimaryKey val notebookId: Long,
+    // A null hash records an unindexable legacy document without altering its learning data.
+    val articleId: String?,
+)

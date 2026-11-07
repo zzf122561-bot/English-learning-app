@@ -1,6 +1,34 @@
 # 功能 1 当前状态（Android Library）
 
-证据日期：2026-11-07。v0.7.0 只运行新增布局策略 JVM 测试、全部 Android 测试源码编译和 AAR 构建；未重跑未受影响的旧 JVM/parser 测试。没有连接设备，视觉与用户验收级别没有提高。
+当前交付：v0.8.0 双端文档桥接，来源为总控提供的 0917d1f 初始化基线及本模块增量。数据库与公共契约已按本轮授权向前扩展；自动测试、Android 测试源码编译和设备验收分别记录如下，旧证据保留在后文。
+
+## v0.8.0 当前状态与证据
+
+- 已提供 `com.xuesui.englishapp.feature.wordMemoryDocuments(context)`，通过公共 `StudyDocumentGateway` 完成查询、DTO 读取和事务性幂等导入；精确接口、旧文章补算/重复处理及错误边界统一见 `PUBLIC_CONTRACT.md`。
+- Room 2→3 显式迁移只增加 `notebook_article_ids` 映射；已生成 `schemas/com.xuesui.englishapp.data.WordMemoryDatabase/3.json`。对比导出 schema，三个原用户表定义完全相同。旧无 hash 文章在查询/导包事务内从原记录补算，不重写原内容和学习状态。
+- 书架增加可空 `onImportStudyPackage` 回调，学习包与 Word 导入按钮分开；阅读页保留现有布局/播放槽，移除手机生成菜单、生成范围选择和生成提示。音频缺失/包校验/播放器交由媒体模块。
+- 本轮修改严格限定在本功能模块；新增 `api(project(":study-contracts"))`，测试把公共 `identity-v1.json` 作为真实资源输入，没有复制 fixture。
+
+实际执行的定向验证：
+
+```powershell
+& 'feature-01-word-memory\tools\test-module.ps1' -Tasks @(':feature-01-word-memory:testDebugUnitTest', '--tests', 'com.xuesui.englishapp.bridge.StudyDocumentMappingTest', '--tests', 'com.xuesui.englishapp.study.ReadingTextPreparationTest.selectionNoticeDoesNotOfferPhoneGeneration', ':feature-01-word-memory:compileDebugAndroidTestKotlin', ':feature-01-word-memory:assembleDebug')
+& 'feature-01-word-memory\tools\test-module.ps1' -Tasks @(':feature-01-word-memory:testDebugUnitTest', '--tests', 'com.xuesui.englishapp.bridge.StudyDocumentMappingTest.storedEntitiesMatchSharedFixtureAndKeepTheirLearningFieldsUntouched', ':feature-01-word-memory:compileDebugAndroidTestKotlin')
+& 'feature-01-word-memory\tools\test-module.ps1' -Tasks @(':feature-01-word-memory:compileDebugAndroidTestKotlin')
+```
+
+- 首轮 8 项桥接测试＋1 项受影响的去生成提示测试，全部通过；随后新增存储实体转换测试，单独执行 1 项通过。合计 10 项不同 JVM 测试通过，0 失败/错误/跳过。覆盖共同 fixture 的 article/paragraph/spoken SHA、非 BMP UTF-16、NFC/换行重算、正常数字、中文目标乱序、旧编号兼容、标题/文件名不影响身份、正文变化、非法范围与代理对拒绝。
+- 全部 Android 测试源码编译成功，包括新增 gateway 的重复导入/状态保护、旧无 hash/重复文章、并发、内容新版、非法导入、中途存储失败回滚、重启测试；新增 2→3/1→3 迁移测试；新增导包按钮与更新后的纯播放/无生成 UI 测试。没有设备，以上仪器测试未执行，不记为数据库运行或触摸通过。
+- 最终 AAR：`build/outputs/aar/feature-01-word-memory-debug.aar`，322581 bytes，SHA-256 `C448094FDBB863B352D49FF8F0ACDDFDF3EC9D9860C1646C495004DC3B1C8B33`。功能目录 APK 数量为 0。
+- 测试脚本统一携带 `--configure-on-demand --no-daemon --no-configuration-cache --max-workers=2`，只读总控授权的主工作区 hosts，经 `JAVA_TOOL_OPTIONS` 传给测试进程并在 finally 恢复进程环境。
+- 首次沙箱启动 Gradle 无法加载 `native-platform.dll`，未进入编译；同一命令经平台批准在沙箱外执行成功。其后无产品测试失败；保留现有 Compose 测试 API/资源 API 弃用警告，不扩大为本轮重构。
+- 最新定向结果位于 `build/test-results/testDebugUnitTest`，该目录会随筛选运行覆盖；首轮 9 项结果以本节及本轮工具回执为证据。未重复执行未变化的旧 39 项/parser 测试。
+
+总控后续：注入 `wordMemoryDocuments(context)` 到媒体模块，接线学习包文件选择与导入结果、纯播放器及删除文档后的音频引用管理；在设备执行迁移/重复导入/并发与中断恢复链、书架刷新、旧学习数据、布局与播放回归。Studio 实际产物的跨端完整导包尚未覆盖。本功能交接完成后停止等待。
+
+## 以下为 v0.7.0 及以前的历史证据
+
+v0.7.0 证据日期：2026-11-07。只运行当时新增布局策略 JVM 测试、Android 测试源码编译和 AAR 构建；未运行设备验收。
 
 ## 已完成源码
 

@@ -97,9 +97,9 @@ class ReadingTextPreparationTest {
     }
 
     @Test
-    fun selectionNoticeExplainsThatGenerationIsTheNextStep() {
+    fun selectionNoticeDoesNotOfferPhoneGeneration() {
         assertEquals(
-            "朗读范围已选为第 1 段，请点击下方“生成朗读”。",
+            "朗读范围：第 1 段。",
             readingSelectionNotice(paragraphIndex = 0, sentenceText = null),
         )
     }

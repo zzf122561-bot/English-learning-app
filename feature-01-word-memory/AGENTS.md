@@ -37,7 +37,7 @@
 
 ## 技术边界
 
-- 本目录是 Android Library 功能模块，只对外暴露 `WordMemoryFeature()`。
+- 本目录是 Android Library 功能模块，只通过 `PUBLIC_CONTRACT.md` 中的 `WordMemoryFeature()` 和 `wordMemoryDocuments(context): StudyDocumentGateway` 对外协作；其他功能不得访问内部页面、实体或 DAO。
 - 禁止使用 `com.android.application`、`applicationId`、App 版本号、签名配置或 launcher Activity。
 - 禁止直接依赖其他功能目录；跨模块协作必须由总控建立公共契约。
 - 若跨对话消息发送失败，将完整报告写入 `MANAGER_OUTBOX.md`，并明确标记尚未完成总控交接。
