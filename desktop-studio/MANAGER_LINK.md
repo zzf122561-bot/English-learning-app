@@ -1,0 +1,32 @@
+# Studio 0.1.0 持久开发简报
+
+回复 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`。用户直接批准本任务开发与主动汇报，新增记忆卡/复习已加入总控计划。使用 GPT-6.1 Sol / Max。完成、失败、阻塞只需一次有内容报告；包括改动路径、测试/证据/局限、接口数据变化及待总控动作，然后停止等待。平台禁止发送时写本目录 MANAGER_OUTBOX.md，不绕过。
+
+## 精确范围
+
+可改：仅自己 worktree 的 desktop-studio（源代码、测试、依赖锁、UI、PyInstaller spec、使用说明）；可读根 AGENTS.md、PROJECT.md，以及自己 worktree 中 `study-contracts` 整个公共契约目录（总控明确授权）、`_manager/DUAL_END_PLAN.md`、`_manager/REPORTING_PROTOCOL.md`。
+
+额外只读根仓库 `D:/Codex_Project/Codex_EnglishApp/` 中以下文件（不得扩读同目录其他文件）：
+- `_manager/probes/pc-tts/audition.py`
+- `_manager/probes/pc-tts/kokoro-requirements.txt`
+- `_manager/probes/pc-tts/download_models.py`
+- `_manager/probes/pc-tts/README.md`
+- `_manager/local/pc-tts-audition/models/kokoro/` 内固定模型/音色/config/sources（整个模型目录只读）。
+- `_manager/local/pc-tts-audition/kokoro-env/Scripts/python.exe` 仅执行/检查依赖，不修改原试听环境；创建自己的 .local/venv。
+- `short-story-generator/fixtures/story-docx-v1/20261014/` 内合成 fixtures 只读。
+- `short-story-generator/（A0001-A1412）20260822.docx` 用户授权长文只读（若不存在报告精确路径）。
+- `D:/CodexData/skills/english-vocabulary-story/SKILL.md` 和 `references/story-docx-v1.md` 如存在，只读理解规范；不得读取真实词库或自行测试生产写入。
+
+可使用 powershell-safe-invocation、frontend-design、docx/PDF/电子表格相关技能的精确 SKILL.md 与必需工具，服务于本模块实际实现/导出验证；禁止读取全局 memories。可查官方 PySide6/PyInstaller/Kokoro 文档。测试输出写自己的 .local，模型路径只读复用，不再下载重复权重。
+
+## 实现与交接
+
+先完成协议/数据/任务核心，再接完整 PySide6 GUI，不停在架构空壳。按 DUAL_END_PLAN 实现包含本轮新增的任意勾选/筛选/随机卡片（英文—留白—中文，PDF/DOCX）、答案页、可调间隔复习；新建默认阶段 1/2/4/7/15/30，规则可解释，日期跨天可测，不承诺科学最优。四页中生词本内部提供卡片/复习子视图。
+
+共享词库严格走 VOCABULARY_API_V1；该接口由 Skill 对话同时开发，先按协议用隔离 fake/测试库验证，不把等待当作整模块阻塞。冻结程序的 --skill-gateway 子进程运行精确外部脚本；确保 python-docx 等依赖被打包可供脚本使用，找不到脚本/数据库时给明确提示，不复制或自动建库。Studio 自己的 library.sqlite3 不含另一套词号分配。
+
+Kokoro 按原试听路径/依赖锁使用本地 config/weight/voice，核对已登记哈希；espeakng-loader 配置 phonemizer fallback，缺 fallback 应报错，不能静默漏词。worker 采用独立进程复用已加载模型，串行持久段任务；异常/退出重启恢复，原子替换最新成功音频。GUI 不阻塞，暂停状态与失败区分，关闭询问托盘或退出（退出可恢复）。配套无 GUI 测试入口能验证完整 DOCX→包→导出/队列恢复。
+
+中文 UI 保持清楚：文章/段落预览、进度、任务操作、试听、词库筛选/多选/导出、设置与路径错误状态都要接真实逻辑。本轮正式运行数据不写生产 DB；测试词库在 .local。实际导出至少渲染检查合成 PDF/DOCX/XLSX 中文、三栏留白/分页和答案对应。
+
+所有测试与证据限本模块新增链路；不重审 Qwen/词典。提交后总控负责 PyInstaller 正式目录构建与独立环境启动/离线生成验证。交接具体启动命令、依赖锁、CLI测试/结果、打包入口、测试样例及未覆盖设备/运行层级。达到 ready_for_integration 后停止；不执行 Git/正式发版。

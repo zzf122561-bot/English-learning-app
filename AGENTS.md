@@ -9,6 +9,8 @@
 - 2026-10-14限定例外：用户明确批准总控协调“英语语境短文生成器”的共享Skill/词库迁移及App格式契约；仅本次授权路径可以读取/维护并交接，类型仍为skill，源码/词库/产物仍不进入App或本Git。范围见其HANDOFF与总控V1_3_0_PLAN.md，不构成对其他Skill的管理权。
 - `pending-user-classification`：新对话的默认状态。只有用户可以改变类型；总控不得自行判断。
 
+2026-11-07 当前架构授权：用户批准 saber 双端重构，新增“电脑端：短文与语音工作台”和“手机端：学习包与播放器”为 `app-feature`，两者使用 GPT-6.1 Sol / Max。电脑端维护 Python/PySide6 模块，Android 功能继续使用 Library。总控协调既有 Skill 的唯一词库受控接口，仅开放简报所列路径；Skill 不进入 Git/APK。当前实施唯一正文为 `_manager/DUAL_END_PLAN.md`。已退出的手机 Qwen 生成路线只用于必要交接；旧测试包/工作区/对话的最终清理须在新双端候选用户验收后执行。
+
 类型与任务 ID 以 `_manager/THREAD_REGISTRY.md` 为准。
 
 ## 新功能创建与交接
@@ -44,7 +46,7 @@
 
 - 功能对话不得执行 Git 提交、合并、标签或历史改写。
 - 功能对话不得修改根 App 壳、全局 Gradle 配置、版本号、签名、发布记录或生成 APK。
-- 功能模块必须使用 Android Library 插件，不得声明 launcher Activity 或依赖其他功能内部实现。
+- Android 功能模块必须使用 Android Library 插件，不得声明 launcher Activity 或依赖其他功能内部实现。电脑模块使用独立 Python 包，仍不得自行 Git 提交、正式打包或发布；共享 `study-contracts` 由总控维护。
 - 未经用户明确许可，不得删除、替换或弱化已经写入功能基线的行为。
 - 数据库只允许显式、可测试的向前迁移；禁止 destructive migration、删库重建和清空用户历史。
 - 用户文档、个人数据库、签名密钥、APK、恢复包和构建缓存不得提交 Git。

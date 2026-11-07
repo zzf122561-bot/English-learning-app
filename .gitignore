@@ -41,3 +41,11 @@
 *.gguf
 *.safetensors
 /app/src/main/assets/models/
+
+# Desktop runtime and private working data stay outside version control.
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+/desktop-studio/.local/
+/desktop-studio/dist/
+*.saber.zip

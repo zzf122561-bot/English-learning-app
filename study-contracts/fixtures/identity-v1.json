@@ -1,0 +1,55 @@
+{
+  "document": {
+    "format": "story-document-v1",
+    "title": "Synthetic Study",
+    "paragraphs": [
+      {
+        "index": 0,
+        "english": "An A0001. apple costs 3.14 in 2026.",
+        "chinese": "一个A0001. 苹果在2026年卖3.14。",
+        "targets": [
+          {
+            "key": "A0001",
+            "english": "apple",
+            "chinese": "苹果",
+            "englishStart": 3,
+            "englishEnd": 15,
+            "chineseStart": 2,
+            "chineseEnd": 11
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "english": "😀 We A0002. explore the café with Model X100.",
+        "chinese": "😀 我们带着X100型号设备A0002. 探索咖啡馆。",
+        "targets": [
+          {
+            "key": "A0002",
+            "english": "explore",
+            "chinese": "探索",
+            "englishStart": 6,
+            "englishEnd": 20,
+            "chineseStart": 15,
+            "chineseEnd": 24
+          }
+        ]
+      }
+    ]
+  },
+  "articleId": "d5839eac6dec01b779652a356745a71c2cc630c9d28c1c9b682e9ea38f1e1d33",
+  "paragraphs": [
+    {
+      "index": 0,
+      "paragraphId": "5154eaebb38c14398e17943a1bf7c9880cb3c8f58ee23f814f2355a4628248c6",
+      "cleanEnglish": "An apple costs 3.14 in 2026.",
+      "spokenTextSha256": "f706a872be967b51a2b20d34bc4de1d170e42806725d99d2d9d0a133a6588751"
+    },
+    {
+      "index": 1,
+      "paragraphId": "0c1cd0d34d895d7bcf5a798af2022eb859cb2075c92029f00e40bbf1bb97cb4b",
+      "cleanEnglish": "😀 We explore the café with Model X100.",
+      "spokenTextSha256": "33f64357cc768b76f2ff25901897b17f6aeec06241dc0b58bd404aa26957a6bf"
+    }
+  ]
+}
