@@ -2,7 +2,7 @@
 
 ## 2026-11-07 saber1.4.0本机交付完成，待用户设备验收
 
-当前交付：[saber1.4.0 test.001](releases/app/v1.4.0/test.001/RELEASE.md)与[独立ModelProbe0.5.0 test.001](releases/tts-probe/v0.5.0/test.001/RELEASE.md)，均来自干净3271e2f。功能1 0.7.0、词典0.3.0、语音0.5.0已合入，双宿主Release构建、签名连续性、资产/权限/服务及ZIP/ELF 16KiB检查通过并永久归档。完整产物身份与自动/设备边界只在发布记录维护。没有新手机运行、提速或视觉验收结论；无正式标签或GitHub推送。
+当前交付：[saber1.4.0 test.001](releases/app/v1.4.0/test.001/RELEASE.md)与[独立ModelProbe0.5.0 test.001](releases/tts-probe/v0.5.0/test.001/RELEASE.md)，均来自干净3271e2f。功能1 0.7.0、词典0.3.0、语音0.5.0已合入，双宿主Release构建、签名连续性、资产/权限/服务及ZIP/ELF 16KiB检查通过并永久归档。完整产物身份与自动/设备边界只在发布记录维护。没有新手机运行、提速或视觉验收结论，未创建正式标签。交付后用户明确要求推送GitHub，主线已同步到`main=3a23ae5`；唯一回执见[GITHUB_SYNC_LOG.md](GITHUB_SYNC_LOG.md)末节。
 
 需求正文见 [V1_4_0_PLAN.md](V1_4_0_PLAN.md)。以下保留实施过程中的接收、编译和纠错记录，其中“准备/等待”只表示各条记录当时状态，当前交付以上方发布记录为准。
 
