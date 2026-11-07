@@ -41,7 +41,6 @@ import com.xuesui.englishapp.dictionary.DictionaryPresentation
 import com.xuesui.englishapp.feature.WordMemoryFeature
 import com.xuesui.englishapp.media.MediaMiniPlayer
 import com.xuesui.englishapp.media.MediaPlayButton
-import com.xuesui.englishapp.media.MediaRuntimeHost
 
 private enum class MainSection {
     WORD_MEMORY,
@@ -61,8 +60,8 @@ internal fun EnglishAppShell() {
     }
 
     SaberTheme {
-        // One service owns playback across tabs. Reconnection never starts playback.
-        MediaRuntimeHost(documents = imports.documents)
+        // The activity ViewModel restores import journals before pending audio cleanup.
+        // Playback remains owned by the media service and never auto-starts on launch.
         // Apply and consume system/IME insets once for every feature and quick lookup.
         Box(
             Modifier
@@ -138,6 +137,7 @@ internal fun EnglishAppShell() {
                                         }
                                     },
                                     onImportStudyPackage = { if (!importState.busy) picker.launch(arrayOf("*/*")) },
+                                    onDocumentDeleted = imports::documentDeleted,
                                 )
 
                                 MainSection.DICTIONARY -> DictionaryFeature(

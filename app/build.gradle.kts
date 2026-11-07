@@ -48,7 +48,9 @@ android {
         compose = true
     }
     sourceSets.getByName("main").kotlin.srcDir(rootProject.file("_manager/ui"))
-    sourceSets.getByName("main").assets.exclude("models/**", "licenses/LICENSE-Qwen-Apache-2.0.txt", "licenses/MODEL-NOTICE.txt")
+    androidResources {
+        ignoreAssetsPattern = listOfNotNull(ignoreAssetsPattern, "models", "LICENSE-Qwen-Apache-2.0.txt", "MODEL-NOTICE.txt").joinToString(":")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -58,6 +60,10 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+check(!file("src/main/assets/models").exists()) {
+    "Retired speech-model assets must not be present in the pure playback app."
 }
 
 dependencies {

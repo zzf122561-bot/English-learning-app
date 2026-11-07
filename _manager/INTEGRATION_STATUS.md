@@ -2,6 +2,8 @@
 
 ## 2026-11-07 双端重构实施中
 
+2026-11-08 媒体模块0.1.0已交付，提交d1ca2d0并合并6a07c67；54项JVM/Android源码编译/纯媒体AAR证据直接沿用feature-03-media/STATUS.md。根宿主实际接线与新增音频删除重试队列共24项JVM通过（1m22s，91任务；App androidTest=NO-SOURCE），边界1 Application/4 Library/generationRuntime=0。首次集成暴露AGP9.3资产排除DSL不兼容，已使用实际API的androidResources与模型目录门禁修正后通过。删除事件补充已提交333f767并合并，新增6项测试/Android编译证据沿用，宿主已接回调；实际Studio包互通另加定向测试，未把合成包证据当作真实两端完成。启动恢复由宿主ViewModel显式调用recoverStudyPackages并串行清理，不与Compose Host重复执行。
+
 共享Skill的Studio API已从约定的Git外MANAGER_OUTBOX接收（跨对话发送被平台拒绝，未重试绕过）。7操作就绪，11组新接口与6组既有隔离回归/runpy证据沿用；生产库只读前后不变，未提交Skill/DB到App Git。Studio仍需完成自身冻结进程接线。总控宿主范围DTO已脱离旧语音类型，保留原校验并继续用于播放槽；新增升级清理及原校验共20项JVM通过（test-host-jvm.ps1），不等同Android设备验证。
 
 功能1 v0.8.0 已交付并由总控提交49970c3、无冲突合并0dd5ba1。10项新增JVM、Android源码编译、AAR/原三表schema不变证据直接沿用其STATUS与完整汇报，未重复核验。公开wordMemoryDocuments/StudyDocumentGateway与导包回调满足固定契约；Room2→3仅身份映射，重复导入复用原word-memory ID。现等待媒体/Studio交付以补宿主/实际包集成；Room设备运行未完成。两份旧ModelProbe测试APK也已删除，ARTIFACT/旧JSON追加availability，提交604fb22。
