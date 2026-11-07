@@ -344,5 +344,13 @@
   ],
   "moduleEvidence": "experiments/tts-device-probe/SOURCE_MANIFEST.md sections 7-8",
   "deviceStatus": "not_run; user acceptance pending",
-  "sourceClean": true
+  "sourceClean": true,
+  "artifactAvailability": {
+    "date": "2026-11-08",
+    "sha256": "6d10645b3fe667afb2de34ced3e5b5537250b907238ae4afbe7d6b930a0d31e3",
+    "filename": "ModelProbe-v0.1.0-test.001-f098fda.apk",
+    "sizeBytes": 1464060879,
+    "reason": "User-authorized retirement of ModelProbe in saber dual-end refactor",
+    "status": "deleted"
+  }
 }
