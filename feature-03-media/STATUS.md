@@ -1,3 +1,51 @@
 # 当前状态
 
-2026-11-07：总控初始化，目标 0.1.0；待实现，尚无模块/设备证据。
+目标 **0.1.0**，状态 **ready_for_integration**。本轮实现基于总控初始化 `0917d1f942864090799bdc2dd859a68ccb207122`；功能对话未执行 Git，最终差异由总控登记。仅维护 `feature-03-media` 的源代码、测试与文档；模块完成不等于 App 集成、正式发布或设备验收。
+
+## 已完成与接口
+
+- 学习包流式输入/解包限额、严格 JSON、ZIP 中央/本地头与路径/链接/重复/加密/多卷检查、CRC/SHA/身份绑定、24kHz 单声道 PCM16 WAV 校验及空间预留。
+- 私有不可变 revision、fsync/原子发布、持久 journal、幂等重放、失败与取消清理、同内容复用原学习 ID/状态；活动指针切换与播放 lease 共同保护旧成功音频。全部导入 IO 在后台，新增合成故障注入证据。
+- 固定公开 `MediaRuntimeHost`、`MediaPlayButton`、`MediaMiniPlayer`、`importStudyPackage`。新增显式 `recoverStudyPackages`/`removeStudyPackageAudio` 供宿主生命周期及删除钩子使用；具体所有权、事务窗口、清理规则和接线只维护在 `README.md`。
+- 纯 Media3 1.11.1 Service/Session：本段结束即停、全文列表、后台控制接线、seek、倍速、切段、重播；沉浸 UI 的目标强调/译文显隐。首次打开不出声，离页不释放，缺音频提示“请从电脑导入学习包”。
+- 公共 study-contracts 未修改；只依赖公共 DTO/Gateway，无功能1或词典 DB 访问、旧生成 runtime、模型/生成队列/推理/JNI。
+
+## 本轮验证
+
+使用授权的 JDK17 / SDK36 / Gradle9.5.0，`JAVA_TOOL_OPTIONS=-Djdk.net.hosts.file=D:/Codex_Project/Codex_EnglishApp/_manager/tools/gradle-hosts.txt`。执行：
+
+```text
+gradle.bat :feature-03-media:testDebugUnitTest :feature-03-media:compileDebugAndroidTestKotlin :feature-03-media:bundleReleaseAar --configure-on-demand --no-daemon --no-configuration-cache --max-workers=2
+```
+
+最终 **BUILD SUCCESSFUL**（47s；63 actionable tasks，9 executed / 54 up-to-date）。早期 SDK 常量/sourceSets 不兼容已在本模块修正，最终编译无 Kotlin 警告。
+
+| 测试类 | 数量 | 失败/错误 |
+| --- | ---: | ---: |
+| PackageValidationTest | 30 | 0 / 0 |
+| MediaStoreTest | 19 | 0 / 0 |
+| PlaybackQueueTest | 5 | 0 / 0 |
+| 合计 | **54** | **0 / 0** |
+
+覆盖共同 UTF-16/非 BMP 身份 fixture、普通数字、标题/正文身份差异、错误 ZIP/JSON/哈希/WAV/清单/路径/重复/链接/磁盘、原始/展开/单文件/空间限额、真实 Job 取消、WAV 取消与恢复读取限额；导入各提交点故障恢复、已提交文档幂等、旧音频替换失败保护、并发导入、重复学习状态、播放引用回收、单段/全文列表及 seek/fence。
+
+证据：`build/reports/final-build.log`、`build/reports/tests/testDebugUnitTest/index.html`、`build/test-results/testDebugUnitTest/TEST-*.xml`。Android 测试源码 `src/androidTest/.../MediaAndroidTest.kt` 已编译，覆盖实际公开导入/IO、私有目录、Service/MediaController 静默启动、单段/全文结束与 transport 控制；**没有运行设备测试**。
+
+## AAR 交付
+
+- 版本：feature-03-media **0.1.0**（模块交付，未正式发布）。
+- 文件：`build/outputs/aar/feature-03-media-release.aar`。
+- 大小：**188175 bytes**。
+- SHA-256：`a685fe4085da4c5b7b360ad11f5c5ad5313803467ea60972cbdca0388178a50d`。
+- 检查本 AAR ZIP 条目：无 `jni/`、`.so` 或 `.apk`；classes.jar 无 modelprobe/Qwen/GenerationService/RunStore 类。
+- AAR manifest 仅 FOREGROUND_SERVICE、FOREGROUND_SERVICE_MEDIA_PLAYBACK、WAKE_LOCK；唯一 Service 类型为 mediaPlayback，exported=false，无 launcher。
+- 本模块 build 目录无 `.apk`；未签名、未调整 App 版本或根宿主，未提交/推送。
+
+## 总控后续与验收边界
+
+1. 接收本模块差异并提交，宿主增加 module 依赖、公共 gateway 注入、根 Host、阅读页本段/全文按钮、迷你播放器、ZIP 文件选择及导入反馈/必要通知权限；学习文档删除时调用音频删除钩子。功能1 gateway 证据由对应任务提供，本模块只使用 fake gateway 验证。
+2. 总控负责旧生成接线退出、旧生成数据的精确清理、App 版本/签名/APK、架构集成边界与新增调用链验证；本模块未进入旧存储。
+3. 接真实 Studio 包验证两端互通、手机文件选择/重复导入/损坏/不足空间/进程终止恢复；验证实际后台/通知/锁屏、音频焦点/耳机拔出、系统回收、读页切换、seek/倍速/切段，以及旧学习/词典数据保护。没有真实设备/用户结果，不提高验收级别。
+4. v1 限额内普通 ZIP 与 Python 本地 force_zip64 extra 已支持；不支持 ZIP64 中央目录（v1 所有大小/条目上限均不需要这种目录）。已验证候选在磁盘上后来损坏时，恢复会保留 journal 报错，避免静默覆盖或删除旧成功数据；处理规则见 README。
+
+交接后停止，等待总控；本次一般完成仅主动发送一次完整报告。
