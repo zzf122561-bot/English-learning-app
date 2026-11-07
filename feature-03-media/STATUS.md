@@ -2,6 +2,18 @@
 
 目标 **0.1.0**，状态 **ready_for_integration**。本轮实现基于总控初始化 `0917d1f942864090799bdc2dd859a68ccb207122`；功能对话未执行 Git，最终差异由总控登记。仅维护 `feature-03-media` 的源代码、测试与文档；模块完成不等于 App 集成、正式发布或设备验收。
 
+## 2026-11-08 Studio 真实产物互通测试补充
+
+总控消息确认：0.1.0 本体及原 54 项证据已接收，提交 `d1ca2d0` 并合入主线。本次仅新增 `src/test/java/com/xuesui/englishapp/media/StudioPackageInteropTest.kt` 和本节，生产实现、公共接口、数据库与既有证据不变。
+
+新增唯一测试 `studioExportImportsIdempotentlyAndBuildsFullParagraphPlaylist`：沿用生产 `MediaStore`/`PackageValidator` 和 fake gateway，验证完整校验/安装、gateway 文档及文章/段落/干净英文哈希与清单一致、重复导入的学习 ID/状态保留，以及完整有序自然段播放列表。
+
+仅当 `SABER_STUDIO_INTEROP_PACKAGE` **完全等于** `D:/Codex_Project/Codex_EnglishApp/_manager/local/dual-end-interop/studio-smoke.saber.zip` 时读取该只读产物；未显式启用或文件缺失通过 JUnit Assume 标记跳过，不等待。真实内容只在临时测试安装与内存中使用，安装在 finally 清理；不作为仓库 fixture，不输出正文/词条，异常消息与 cause 统一屏蔽，仅报告固定检查阶段和异常类型。
+
+仅执行 `:feature-03-media:compileDebugUnitTestKotlin --configure-on-demand --no-daemon --no-configuration-cache --max-workers=2`，授权工具链与 hosts 同下。最终 **BUILD SUCCESSFUL**（29s；18 actionable tasks，1 executed / 17 up-to-date），日志 `build/reports/studio-interop-compile.log`。没有运行测试、检查/读取私有包、轮询产物或重跑原 54 项；没有重新生成 AAR/APK，原 AAR 证据继续沿用。
+
+实际互通结果仍待总控在产物就绪后设置上述环境变量，定向执行 `:feature-03-media:testDebugUnitTest --tests com.xuesui.englishapp.media.StudioPackageInteropTest`；本次编译成功不记为真实学习包互通通过。完成后主动一次报告并等待总控。
+
 ## 已完成与接口
 
 - 学习包流式输入/解包限额、严格 JSON、ZIP 中央/本地头与路径/链接/重复/加密/多卷检查、CRC/SHA/身份绑定、24kHz 单声道 PCM16 WAV 校验及空间预留。
