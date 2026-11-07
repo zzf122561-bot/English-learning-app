@@ -1,0 +1,122 @@
+{
+  "sourceCommit": "4691ae100378f6e837e30fad2a36414df081f9b9",
+  "buildCompletedUtc": "2026-11-07T16:41:56.3243198Z",
+  "archivedUtc": "2026-11-07T16:42:14.1242916Z",
+  "filename": "saber-v2.0.0-test.001-4691ae1.apk",
+  "sizeBytes": 114561401,
+  "sha256": "9495d5e0c144698acb3ac0bd91a8758ddf3442bc5824b7479a8c51f803397f77",
+  "package": "com.xuesui.englishapp",
+  "applicationLabel": "saber",
+  "versionName": "2.0.0",
+  "versionCode": 10,
+  "minSdk": 29,
+  "features": {
+    "dictionary": "0.3.0",
+    "contracts": "1",
+    "wordMemory": "0.8.0",
+    "media": "0.1.0"
+  },
+  "signature": [
+    "Verifies",
+    "Verified using v1 scheme (JAR signing): false",
+    "Verified using v2 scheme (APK Signature Scheme v2): true",
+    "Verified using v3 scheme (APK Signature Scheme v3): false",
+    "Verified using v3.1 scheme (APK Signature Scheme v3.1): false",
+    "Verified using v4 scheme (APK Signature Scheme v4): false",
+    "Verified for SourceStamp: false",
+    "Number of signers: 1",
+    "Signer #1 certificate DN: C=US, O=Android, CN=Android Debug",
+    "Signer #1 certificate SHA-256 digest: 1b8799f7712d1de409daf80034dbbf8465c37aa807567f3eb1996ef17179a788",
+    "Signer #1 certificate SHA-1 digest: 5453919759fdae642b47895993cd33870ad9784f",
+    "Signer #1 certificate MD5 digest: 74032b6d8171c1687e46710aee65c698",
+    "Signer #1 key algorithm: RSA",
+    "Signer #1 key size (bits): 2048",
+    "Signer #1 public key SHA-256 digest: d769df36c6f7885ba904dfc06984675bbd3c1c270cea5ba87b95a716b9a2ac23",
+    "Signer #1 public key SHA-1 digest: df1eb0c6fec88b242fca4b5e3f0556f7a6cba01b",
+    "Signer #1 public key MD5 digest: ddce95bd265105c041ad75fa4b8c8b59"
+  ],
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    "android.permission.WAKE_LOCK",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "com.xuesui.englishapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "services": [
+    "          E: service (line=42)\n            A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"com.xuesui.englishapp.media.StudyMediaService\" (Raw: \"com.xuesui.englishapp.media.StudyMediaService\")\n            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false\n            A: http://schemas.android.com/apk/res/android:stopWithTask(0x0101036a)=false\n            A: http://schemas.android.com/apk/res/android:foregroundServiceType(0x01010599)=0x00000002\n              E: intent-filter (line=47)\n                  E: action (line=48)\n                    A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"androidx.media3.session.MediaSessionService\" (Raw: \"androidx.media3.session.MediaSessionService\")"
+  ],
+  "dictionaryManifest": {
+    "schemaVersion": 1,
+    "dictionaries": [
+      {
+        "id": "builtin.collins-advanced-bilingual",
+        "displayName": "柯林斯高阶英汉双解学习词典",
+        "mdx": {
+          "path": "collins-advanced-bilingual/柯林斯高阶英汉双解学习词典（好看）.mdx",
+          "sha256": "14843f7e443fb1cdacc94145c9ae68879a582f13fa68399d21caa5768a704c10"
+        },
+        "resources": [
+          {
+            "path": "collins-advanced-bilingual/柯林斯高阶英汉双解学习词典（好看）.mdd",
+            "sha256": "15a1668eab08dbad960c942cb99a7842ac8c7b77736a1936a4e77fd00fe6ed6c"
+          }
+        ]
+      },
+      {
+        "id": "builtin.oxford-ald9-en-en",
+        "displayName": "Oxford Advanced Learner's Dictionary 9",
+        "mdx": {
+          "path": "oxford-ald9-en-en/Oxford ALD_9th_En-En.mdx",
+          "sha256": "8e140c288d9f8d195f707f1297add0233e9cb44c31dc0bbcfeb46063c99c24be"
+        },
+        "resources": [
+          {
+            "path": "oxford-ald9-en-en/Oxford ALD_9th_En-En.mdd",
+            "sha256": "4ed26627cd7fc26916ca23cf9a3af44fd03710eecfcddc8607b2717c1aaf1bae"
+          }
+        ]
+      }
+    ]
+  },
+  "verifiedEntries": [
+    {
+      "entry": "assets/dictionaries/oxford-ald9-en-en/Oxford ALD_9th_En-En.mdd",
+      "sizeBytes": 4104095,
+      "sha256": "4ed26627cd7fc26916ca23cf9a3af44fd03710eecfcddc8607b2717c1aaf1bae"
+    },
+    {
+      "entry": "assets/dictionaries/oxford-ald9-en-en/Oxford ALD_9th_En-En.mdx",
+      "sizeBytes": 41514928,
+      "sha256": "8e140c288d9f8d195f707f1297add0233e9cb44c31dc0bbcfeb46063c99c24be"
+    },
+    {
+      "entry": "assets/dictionaries/manifest.json",
+      "sizeBytes": 1148,
+      "sha256": "30a2753edc3e8b2f4e93bfd62120e9cad3c7b99720732bb9d191f6825bbd0921"
+    },
+    {
+      "entry": "assets/dictionaries/collins-advanced-bilingual/柯林斯高阶英汉双解学习词典（好看）.mdd",
+      "sizeBytes": 15307,
+      "sha256": "15a1668eab08dbad960c942cb99a7842ac8c7b77736a1936a4e77fd00fe6ed6c"
+    },
+    {
+      "entry": "assets/dictionaries/collins-advanced-bilingual/柯林斯高阶英汉双解学习词典（好看）.mdx",
+      "sizeBytes": 13887505,
+      "sha256": "14843f7e443fb1cdacc94145c9ae68879a582f13fa68399d21caa5768a704c10"
+    }
+  ],
+  "nativeLibraries": [
+    "lib/arm64-v8a/libandroidx.graphics.path.so",
+    "lib/armeabi-v7a/libandroidx.graphics.path.so",
+    "lib/x86/libandroidx.graphics.path.so",
+    "lib/x86_64/libandroidx.graphics.path.so"
+  ],
+  "generationRuntime": "absent",
+  "zip16KiB": "passed",
+  "buildTasks": [
+    ":app:testDebugUnitTest",
+    ":app:assembleRelease"
+  ],
+  "deviceAcceptance": "pending user overwrite install: old study/dictionary data, package import/update, playback and upgrade cleanup"
+}
