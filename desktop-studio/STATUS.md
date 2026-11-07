@@ -17,6 +17,17 @@ PySide6 四页实际接线：严格 DOCX 导入/预览/搜索/重导出/删除�
 - 构建准备：`requirements.lock` 112 项、`SaberStudio.spec`、`tools/setup-build.ps1`、`build.ps1`、`verify_frozen.py` 已备。按总控根仓库 `desktop-studio/MANAGER_LINK.md` 的 2026-11-08 追加授权，spec 只读收集已登记模型与来源许可，冻结默认 `sys._MEIPASS/models/kokoro`，开发默认原固定资源；用户显式路径和已排队快照不改。所有依赖 metadata/随附许可和 THIRD_PARTY_NOTICES 随目录保留。只补路径测试，没有重跑已有 UI/导出/引擎/队列。spec 语法通过，正式构建脚本未执行，未生成桌面发布目录或 APK。
 - 总控首次执行安装环境时因全局 PyTorch extra-index / uv first-index 解析失败（`.local/setup-build.log`）。按定向授权已移除 lock 和生成器的全局 extra-index，setup 改用 `uv pip sync --torch-backend cpu`；与原两份依赖来源逐行集合比较，全部 112 个固定依赖行不变，PowerShell 脚本语法通过。未使用 unsafe 策略或降级，没有重跑产品测试；实际干净安装和冻结构建待总控重试。
 
+## 2026-11-08 冻结候选的定向依赖修正
+
+总控已从干净 `24eb07edd844cd6a4805c96b13bf84d107ec1df6` 构建短路径候选，安装阶段阻塞已跨过。继承总控证据：冻结 Skill capabilities/upsert/query、DOCX 导入以及 PDF/DOCX/CSV/XLSX 四种导出通过；QtWidgets 导入失败，worker 因 `language_tags/data/json/index.json` 缺失将首段标为 failed，完整包正确拒绝。原证据保留在 `.local/frozen-smoke-09cb50aa/` 和总控登记构建日志。本轮只修下面两条新增依赖链，不重跑这些既有业务。
+
+- **Qt 根因已复现**：旧 COLLECT 将继承 PATH 中 Codex 自带 Poppler 的 ICU 78.3 `icuuc.dll` 收到 `_internal`。Qt 6.10 需要的 20 个非版本化 ICU 转码导出在该 DLL 中缺失；候选 Qt/PySide6 文件与锁定环境一致。完整 PE 导出表诊断 `.local/qt-loading/pe-imports.json`；隔离 DLL A/B `.local/qt-loading/load-ab.json`：带该外来 ICU 时 WinError 127，不带时 Qt6Core/Gui/Widgets 三个 DLL 全部加载。绑定层 `.local/qt-loading/import-and-resolution.json` 再复现完全相同的 QtWidgets ImportError，使用本地隔离 Qt DLL + 系统 ICU 后成功导入 QtWidgets/Qt 6.10.0。
+- **最小构建修复**：spec 的 Analysis 在 `build_support/freezing.py` 提供的临时 PATH 中运行，只搜索 Windows、基础 Python 和锁定环境，结束后恢复；检查收集的原生文件来源，拒绝回收非这些目录的外来 DLL 或旧污染缓存。实际调用已安装 PyInstaller resolver 证明 ICU 从 Poppler 改到 System32，MSVC 从 libheif 改到 System32，Python OpenSSL 可从基础 Python DLLs 定位。没有修改应用加载/生成算法或锁定依赖版本。
+- **静态数据**：spec 显式收集 `language_tags/data/json/*.json`，共 14 份，含 index/registry；缺必需映射时构建即报错。新测试将实际收集计划复制到自身 `.local` 隔离目录，核对准确冻结相对路径并解析 JSON。
+- **本轮限定验证**：`tests/test_freezing.py` 4/4 通过，`.local/validation/frozen-dependency-policy.xml`；新 spec 语法通过。既有 61 项、真实引擎/队列、界面/导出证据沿用，没有复跑冻结 worker。总控候选全程只读，本模块 `.local` 只保存最小隔离 DLL 副本；未执行 Git 或正式构建。
+
+状态为 **ready_for_integration（依赖修正待总控用新缓存重打包门禁）**。旧候选不能因隔离导入成功而提高验收级别；总控需新 BuildId 与新 Analysis/cache，接入修改后仅补实际冻结窗口、worker/完整包。原导出和 Skill/DOCX 证据继续有效；依赖来源检查若发现旧缓存，应重建缓存而非放行外来 DLL。
+
 ## 数据与边界
 
 新增自有 `library.sqlite3` schema 1，显式初始化，已有未知版本拒绝打开；只含文章/任务/音频指针、稳定词 ID 的复习状态与评分日志，没有可分配词号的词库。仅测试数据落本模块 `.local`。外部词库 schema 2 按 capabilities/已授权协议检查，错路径/缺库/版本不符停止读写。外部 Skill/数据库不复制进程序包；固定模型仅由 spec 收集进忽略的构建产物，不复制进跟踪源码。无公共契约变更，无基线行为删改。
