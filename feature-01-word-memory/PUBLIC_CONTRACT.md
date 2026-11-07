@@ -20,7 +20,8 @@ fun WordMemoryFeature(
         englishParagraphs: List<String>,
         paragraphIndex: Int?,
     ) -> Unit)? = null,
-    onImportStudyPackage: (() -> Unit)? = null
+    onImportStudyPackage: (() -> Unit)? = null,
+    onDocumentDeleted: (documentId: String, articleId: String?) -> Unit = { _, _ -> }
 )
 ```
 
@@ -65,6 +66,15 @@ v0.8.0 起手机退出语音生成。`readingContent` 保留同一公共签名�
 `playbackControl` 只接收 Compose 和 Kotlin 基础类型，宿主提供“播放/暂停/继续”、缺音频提示及全局播放状态。功能1不触发语音生成。
 
 `onImportStudyPackage` 是书架学习包导入入口的可空回调，与 Word 文件选择器分开。非 null 时显示“导入学习包（含音频）”；宿主负责选择 ZIP、调用媒体导入器和展示导入结果。入口为 null 时仍显示 Word 导入。书架通过原 Room Flow 观察外部 gateway 事务提交后的列表变化。
+
+`onDocumentDeleted` 是本模块删除事务成功后的事件，追加于所有旧参数末尾，默认空实现：
+
+- 原删除确认流程保留；只有确认后实际删除一条笔记本记录且事务提交成功，才调用一次。取消确认、删除失败或记录已经不存在均不回调。
+- 删除事务内先通过已验证的文档映射/身份工具计算 articleId，再删除原记录；旧内容无法形成有效身份时仍允许删除，事件中 articleId 为 null。原映射表外键级联清理不变。
+- 删除和通知交接由 ViewModel 发起，确认后的提交与通知阶段使用 NonCancellable 完成，避免列表行或页面消失造成已提交事件丢失；回调不属于列表行的生命周期副作用。普通 ViewModel 调用从主线程回调，数据库计算/事务在 IO 执行。
+- 宿主回调抛错不会回滚已成功删除的文章，功能1不会自动重发；界面区分数据库删除失败和删除已完成但通知失败。
+- 宿主接收后应立即持久登记清理请求，通过 gateway 查询该 articleId 是否仍有其他笔记本；有重复文章时保留共享音频，无引用后才调用媒体公开删除接口。null 身份按 documentId 处理，禁止猜测其他文章的音频归属；失败重试由宿主持久记录负责。
+- 功能1不读取或删除媒体文件。事件是进程内提交后的通知，不声明它与宿主持久队列之间具备跨进程崩溃原子性。
 
 ## 文档桥接（v0.8.0）
 

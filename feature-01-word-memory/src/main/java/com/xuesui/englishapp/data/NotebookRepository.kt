@@ -1,8 +1,12 @@
 package com.xuesui.englishapp.data
 
 import androidx.room.withTransaction
+import com.xuesui.englishapp.bridge.StudyDocumentMapping
+import com.xuesui.englishapp.contracts.StudyIdentity
 import com.xuesui.englishapp.docx.ParsedNotebook
+import com.xuesui.englishapp.study.DeletedStudyDocument
 import com.xuesui.englishapp.study.StudyFontScale
+import com.xuesui.englishapp.study.wordMemoryDocumentId
 import kotlinx.coroutines.flow.Flow
 
 class NotebookRepository(
@@ -58,7 +62,21 @@ class NotebookRepository(
     suspend fun renameNotebook(id: Long, title: String) =
         dao.renameNotebook(id, title.trim(), System.currentTimeMillis())
 
-    suspend fun deleteNotebook(id: Long) = dao.deleteNotebook(id)
+    suspend fun deleteNotebook(id: Long) { dao.deleteNotebook(id) }
+
+    internal suspend fun deleteNotebookWithIdentity(id: Long): DeletedStudyDocument? = database.withTransaction {
+        val notebook = dao.getNotebook(id) ?: return@withTransaction null
+        val articleId = try {
+            StudyIdentity.articleId(StudyDocumentMapping.fromStored(notebook.title, dao.getSegments(id)))
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (dao.deleteNotebook(id) == 1) {
+            DeletedStudyDocument(wordMemoryDocumentId(id), articleId)
+        } else {
+            null
+        }
+    }
     suspend fun setChineseVisible(segmentId: Long, visible: Boolean) = dao.setChineseVisible(segmentId, visible)
     suspend fun setDictationText(segmentId: Long, text: String) = dao.setDictationText(segmentId, text)
     suspend fun setLastPosition(notebookId: Long, position: Int) =
