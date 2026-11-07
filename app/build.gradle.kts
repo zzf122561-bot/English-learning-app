@@ -21,9 +21,8 @@ android {
         applicationId = "com.xuesui.englishapp"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.4.0"
-        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 10
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -49,7 +48,7 @@ android {
         compose = true
     }
     sourceSets.getByName("main").kotlin.srcDir(rootProject.file("_manager/ui"))
-    androidResources { noCompress += "gguf" }
+    sourceSets.getByName("main").assets.exclude("models/**", "licenses/LICENSE-Qwen-Apache-2.0.txt", "licenses/MODEL-NOTICE.txt")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -64,7 +63,8 @@ android {
 dependencies {
     implementation(project(":feature-01-word-memory"))
     implementation(project(":feature-02-dictionary"))
-    implementation(project(":speech-runtime"))
+    implementation(project(":feature-03-media"))
+    implementation(project(":study-contracts"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -73,5 +73,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }

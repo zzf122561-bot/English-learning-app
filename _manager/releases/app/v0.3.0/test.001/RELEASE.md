@@ -58,3 +58,7 @@
 - 2026-08-24 用户截图：查询 `another place` 后显示Collins/Oxford标签，但正文显示 `data:text/html;charset=utf-8;base64,` 无法加载，错误为 `net::ERR_HTTP_RESPONSE_CODE_FAILURE`。
 - 总控定位为本地WebView拦截器对应用自身 `data:` 主文档返回403；与MDX未命中、词典未安装或网络断开无关。
 - test.001保留为失败历史产物，不删除、不覆盖、不创建 `app-v0.3.0` 标签。修复候选必须另存为test.002。
+
+## 2026-11-08 产物清理追加记录
+
+已按用户本次双端重构与直接清理授权删除未提升正式版的旧测试 APK。文件：EnglishApp-v0.3.0-test.001-bfbfcc5.apk；大小：105955472；SHA-256：03e1863d2bbe44bd224187a09a0d0093a12f567072c6f4ffbee402650f1d0e35。原历史构建/验收结论不变，旧下载路径现不可用。Git/发布证据保留；不承诺无旧模型时原样运行旧 Qwen 版本。

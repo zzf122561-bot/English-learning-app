@@ -1,6 +1,6 @@
 package com.xuesui.englishapp
 
-import com.xuesui.englishapp.modelprobe.runtime.SpeechReadingScope
+import com.xuesui.englishapp.ReadingScope as SpeechReadingScope
 import org.junit.Assert.*
 import org.junit.Test
 

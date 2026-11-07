@@ -68,3 +68,7 @@
 - 总控没有连接或操作Android设备，不能把自动构建写成实机通过。
 - `F02-LINK-001`当前只能标记implemented in v0.2.1 / awaiting test.002 device verification。
 - 两本内置词典仍没有检测到MDD音频资源；发音正常预期为Android英语TTS回退，不得宣称MDD原声。
+
+## 2026-11-08 产物清理追加记录
+
+已按用户本次双端重构与直接清理授权删除未提升正式版的旧测试 APK。文件：EnglishApp-v1.0.0-test.002-5719bb3.apk；大小：106004624；SHA-256：6ef00a222d073ea87d58cd246226b43b3addc5e42a12a37a1d59474fc0ad160c。原历史构建/验收结论不变，旧下载路径现不可用。Git/发布证据保留；不承诺无旧模型时原样运行旧 Qwen 版本。

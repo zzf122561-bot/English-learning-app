@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -21,6 +20,14 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,15 +39,13 @@ import androidx.compose.ui.unit.dp
 import com.xuesui.englishapp.dictionary.DictionaryFeature
 import com.xuesui.englishapp.dictionary.DictionaryPresentation
 import com.xuesui.englishapp.feature.WordMemoryFeature
-import com.xuesui.englishapp.modelprobe.runtime.SpeechInlineReadingFeature
-import com.xuesui.englishapp.modelprobe.runtime.SpeechReadingPlayButton
-import com.xuesui.englishapp.modelprobe.runtime.SpeechRuntimeHost
-import com.xuesui.englishapp.modelprobe.runtime.SpeechSettingsFeature
+import com.xuesui.englishapp.media.MediaMiniPlayer
+import com.xuesui.englishapp.media.MediaPlayButton
+import com.xuesui.englishapp.media.MediaRuntimeHost
 
 private enum class MainSection {
     WORD_MEMORY,
     DICTIONARY,
-    SPEECH,
 }
 
 @Composable
@@ -48,12 +53,16 @@ internal fun EnglishAppShell() {
     var selectedSectionName by rememberSaveable { mutableStateOf(MainSection.WORD_MEMORY.name) }
     var quickLookupQuery by rememberSaveable { mutableStateOf<String?>(null) }
     val stateHolder = rememberSaveableStateHolder()
-    val selectedSection = MainSection.valueOf(selectedSectionName)
+    val selectedSection = MainSection.entries.firstOrNull { it.name == selectedSectionName } ?: MainSection.WORD_MEMORY
+    val imports: StudyImportViewModel = viewModel()
+    val importState by imports.state.collectAsState()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) imports.import(uri)
+    }
 
     SaberTheme {
-        // Keep the runtime host outside tab/quick-lookup branches. It reconnects generation
-        // on foreground entry, but changing screens must not create another owner or auto-play.
-        SpeechRuntimeHost()
+        // One service owns playback across tabs. Reconnection never starts playback.
+        MediaRuntimeHost(documents = imports.documents)
         // Apply and consume system/IME insets once for every feature and quick lookup.
         Box(
             Modifier
@@ -74,6 +83,7 @@ internal fun EnglishAppShell() {
                 Scaffold(
                     bottomBar = {
                         Column {
+                            MediaMiniPlayer()
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
@@ -90,7 +100,7 @@ internal fun EnglishAppShell() {
                                     selected = selectedSection == MainSection.WORD_MEMORY,
                                     onClick = { selectedSectionName = MainSection.WORD_MEMORY.name },
                                     icon = { Icon(Icons.Default.School, contentDescription = null) },
-                                    label = { Text("记单词") },
+                                    label = { Text("学习") },
                                     colors = itemColors,
                                 )
                                 NavigationBarItem(
@@ -98,13 +108,6 @@ internal fun EnglishAppShell() {
                                     onClick = { selectedSectionName = MainSection.DICTIONARY.name },
                                     icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
                                     label = { Text("词典") },
-                                    colors = itemColors,
-                                )
-                                NavigationBarItem(
-                                    selected = selectedSection == MainSection.SPEECH,
-                                    onClick = { selectedSectionName = MainSection.SPEECH.name },
-                                    icon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null) },
-                                    label = { Text("语音") },
                                     colors = itemColors,
                                 )
                             }
@@ -124,36 +127,37 @@ internal fun EnglishAppShell() {
                                     onLookupRequested = { word ->
                                         if (word.isNotEmpty()) quickLookupQuery = word
                                     },
-                                    readingContent = { documentId, title, paragraphs, index, sentence ->
-                                        val request = remember(documentId, title, paragraphs, index, sentence) {
-                                            createInlineReadingRequest(documentId, title, paragraphs, index, sentence)
-                                        }
-                                        if (request != null) {
-                                            SpeechInlineReadingFeature(documentId = documentId, request = request)
-                                        } else {
-                                            Text("当前朗读范围无效，请重新选择原文。")
-                                        }
-                                    },
                                     playbackControl = { documentId, title, paragraphs, index ->
                                         val request = remember(documentId, title, paragraphs, index) {
                                             createPlaybackReadingRequest(documentId, title, paragraphs, index)
                                         }
                                         if (request != null) {
-                                            SpeechReadingPlayButton(documentId = documentId, request = request)
+                                            MediaPlayButton(documentId = documentId, paragraphIndex = index, documents = imports.documents)
                                         } else {
                                             Text("当前播放范围无效。")
                                         }
                                     },
+                                    onImportStudyPackage = { if (!importState.busy) picker.launch(arrayOf("*/*")) },
                                 )
 
                                 MainSection.DICTIONARY -> DictionaryFeature(
                                     presentation = DictionaryPresentation.FULL,
                                 )
-                                MainSection.SPEECH -> SpeechSettingsFeature()
                             }
                         }
                     }
                 }
+            }
+            if (importState.message != null) {
+                AlertDialog(
+                    onDismissRequest = imports::dismissMessage,
+                    title = { Text("学习包") },
+                    text = { Column {
+                        if (importState.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(importState.message.orEmpty())
+                    } },
+                    confirmButton = { if (!importState.busy) TextButton(onClick = imports::dismissMessage) { Text("知道了") } },
+                )
             }
         }
     }

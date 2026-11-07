@@ -37,3 +37,7 @@
 固定story-docx-v1及脚本生成流程已接通上述真实builder合成fixture→App parser/cleaner；未做Word视觉渲染，也不等同手机系统文件选择器/Room导入验收。平台拒绝生成器跨任务发送的历史保留，总控按已授权本地OUTBOX接收，没有换通道重发。
 
 设备验收按[ACCEPTANCE.md](ACCEPTANCE.md)，先少量段再长文。没有GitHub推送；发布证据后续提交不改变本APK来源。
+
+## 2026-11-08 产物清理追加记录
+
+已按用户本次双端重构与直接清理授权删除未提升正式版的旧测试 APK。文件：EnglishApp-v1.3.0-test.001-eb6b5fb.apk；大小：1556364866；SHA-256：44ba96c489e197f17f8af25d3a02ae29f69e1f4820e86ec9dfb5cffd36d6f7b9。原历史构建/验收结论不变，旧下载路径现不可用。Git/发布证据保留；不承诺无旧模型时原样运行旧 Qwen 版本。

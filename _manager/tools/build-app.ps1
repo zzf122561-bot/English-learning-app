@@ -17,7 +17,6 @@ $gradle = Join-Path $toolchainRoot 'gradle\gradle-9.5.0\bin\gradle.bat'
 $hostsFile = Join-Path $PSScriptRoot 'gradle-hosts.txt'
 $boundaryVerifier = Join-Path $PSScriptRoot 'verify-boundaries.ps1'
 $dictionaryAssetPreparer = Join-Path $PSScriptRoot 'prepare-dictionary-assets.ps1'
-$speechAssetPreparer = Join-Path $PSScriptRoot 'prepare-speech-assets.ps1'
 $signingProperties = Join-Path $projectRoot '_manager\local\signing.properties'
 
 foreach ($requiredFile in @(
@@ -27,7 +26,6 @@ foreach ($requiredFile in @(
     $hostsFile,
     $boundaryVerifier,
     $dictionaryAssetPreparer,
-    $speechAssetPreparer,
     $signingProperties
 )) {
     if (-not (Test-Path -LiteralPath $requiredFile)) {
@@ -63,9 +61,6 @@ if ($LASTEXITCODE -ne 0) {
 if ($LASTEXITCODE -ne 0) {
     throw "Architecture boundary verification failed with exit code $LASTEXITCODE"
 }
-
-& pwsh.exe -NoLogo -NoProfile -NonInteractive -File $speechAssetPreparer
-if ($LASTEXITCODE -ne 0) { throw 'Speech asset preparation failed' }
 
 $gradleArguments = @('--no-daemon', '--no-configuration-cache', '--max-workers=2') + $Tasks
 $previousJavaToolOptions = [Environment]::GetEnvironmentVariable('JAVA_TOOL_OPTIONS', 'Process')

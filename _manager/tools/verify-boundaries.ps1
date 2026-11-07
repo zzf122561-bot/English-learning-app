@@ -6,11 +6,11 @@ $appBuild = Join-Path $projectRoot 'app\build.gradle.kts'
 $appManifest = Join-Path $projectRoot 'app\src\main\AndroidManifest.xml'
 $featureDirs = @(Get-ChildItem -LiteralPath $projectRoot -Directory -Filter 'feature-*')
 $rootSettings = Get-Content -LiteralPath (Join-Path $projectRoot 'settings.gradle.kts') -Raw
-$speechDir = Get-Item -LiteralPath (Join-Path $projectRoot 'experiments/tts-device-probe')
-if ($rootSettings -notmatch 'include\(":speech-runtime"\)' -or $rootSettings -match 'include\(":runtime"\)|probes/tts-device/app') {
-    throw 'Formal App must include the shared speech Library, never the independent test Application.'
+$contractDir = Get-Item -LiteralPath (Join-Path $projectRoot 'study-contracts')
+if ($rootSettings -notmatch 'include\(":feature-03-media"\)' -or $rootSettings -notmatch 'include\(":study-contracts"\)' -or $rootSettings -match 'include\(":speech-runtime"\)|include\(":runtime"\)|probes/tts-device/app') {
+    throw 'Formal App requires media/contracts and must not include the retired generation runtime.'
 }
-$featureDirs += $speechDir
+$featureDirs += $contractDir
 
 if (-not (Test-Path -LiteralPath $appBuild) -or -not (Test-Path -LiteralPath $appManifest)) {
     throw 'The manager-owned App shell is incomplete.'
@@ -19,6 +19,9 @@ if (-not (Test-Path -LiteralPath $appBuild) -or -not (Test-Path -LiteralPath $ap
 $applicationModules = 0
 $rootBuild = Get-Content -LiteralPath (Join-Path $projectRoot 'build.gradle.kts') -Raw
 $appBuildText = Get-Content -LiteralPath $appBuild -Raw
+if ($appBuildText -match 'speech-runtime|externalNativeBuild|noCompress\s*\+=\s*"gguf"') {
+    throw 'Retired generation configuration remains in the App.'
+}
 if ($appBuildText -match 'android\.application') { $applicationModules++ }
 
 foreach ($featureDir in $featureDirs) {
@@ -34,10 +37,14 @@ foreach ($featureDir in $featureDirs) {
     if ($buildText -match 'project\(\s*"?:(feature-|app|speech-runtime|runtime)') {
         throw "Feature-to-feature dependency is forbidden: $($featureDir.Name)"
     }
+    if ($buildText -match 'externalNativeBuild|cmake|gguf|qwen') { throw "Native generation build is forbidden: $($featureDir.Name)" }
     if (Test-Path -LiteralPath $manifestFile) {
         $manifestText = Get-Content -LiteralPath $manifestFile -Raw
         if ($manifestText -match 'android\.intent\.action\.MAIN' -or $manifestText -match 'android\.intent\.category\.LAUNCHER') {
             throw "Feature manifest declares a launcher: $($featureDir.Name)"
+        }
+        if ($manifestText -match 'FOREGROUND_SERVICE_DATA_SYNC|FOREGROUND_SERVICE_MEDIA_PROCESSING|SpeechGenerationService') {
+            throw "Generation service/permission remains: $($featureDir.Name)"
         }
     }
     $featureApks = @(Get-ChildItem -LiteralPath $featureDir.FullName -Recurse -File -Filter '*.apk' -ErrorAction SilentlyContinue)
@@ -51,4 +58,8 @@ if ($rootBuild -notmatch 'android\.application' -or $rootBuild -notmatch 'androi
     throw 'Root plugin declarations are incomplete.'
 }
 
-Write-Output "BOUNDARY_CHECK_PASSED applicationModules=1 featureModules=$($featureDirs.Count)"
+$contractSources = Get-ChildItem -LiteralPath (Join-Path $contractDir.FullName 'src/main') -Recurse -File
+if ($contractSources | Select-String -Pattern '^import (android\.|androidx\.|com\.xuesui\.englishapp\.(media|dictionary|feature))') {
+    throw 'Contracts must not depend on Android UI, storage, or features.'
+}
+Write-Output "BOUNDARY_CHECK_PASSED applicationModules=1 libraryModules=$($featureDirs.Count) generationRuntime=0"

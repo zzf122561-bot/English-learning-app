@@ -1,5 +1,15 @@
 # App 集成状态
 
+## 2026-11-07 双端重构实施中
+
+2026-11-08 追加：用户明确授权直接清理废弃文件，不再逐项确认。已执行精确清理脚本，12处旧生成缓存/重复模型/Pocket专用资源与9份未提升正式版的旧测试APK删除完成，身份清单在 `_manager/local/retired-generation-cleanup.json`，各发布记录已追加删除状态；保留v0.2.0与正式v0.3.0、Kokoro、私人资料与签名。一次沙箱原生缓存删除受权限限制，正常权限续做成功，未绕过平台拒绝。新宿主增量保留导航/阅读结构接入媒体，旧生成依赖移除；边界1 Application/4 Library/generationRuntime=0，四个管理脚本语法通过。产品编译待功能交付，不把这些结果当作整包通过。项目记忆替换请求已按支持入口写入 `C:/Users/zzf86/.codex/memories/extensions/ad_hoc/notes/20261108-saber-dual-end-route.md`，未直接改全局记忆。
+
+用户选择 Kokoro 并批准 [DUAL_END_PLAN.md](DUAL_END_PLAN.md)，追加电脑生词本记忆卡（任意勾选/筛选/随机、PDF/DOCX）及可调间隔复习。目标 saber Studio 0.1.0 与手机 saber 2.0.0/code10。新两对话已按 GPT-6.1 Sol / Max 创建并补齐独立工作区0917d1f；功能1与Skill接口同步开发。协议/模块初始化已本地提交0917d1f，未推GitHub。待交接/集成/实际运行与用户验收，未标记产品完成。
+
+新公共契约4项JVM测试通过（46s，15任务），涵盖Python共同指纹向量、UTF16/NFC范围、去编号数字保护、身份变化和非法范围拒绝。沙箱首次Gradle原生DLL加载失败，正常权限执行通过；只验证新增契约，未复跑旧功能。日志 `_manager/local/study-contracts-init-test.log`。
+
+重构前恢复点：`_manager/backups/dual-end-20261107/pre-refactor.bundle`（SHA-256 `8c0917be8b383d71603f5d97ba0680fb345fd9eb8ff6ac9c5d8e02fd50ac6e57`），保留全部引用；SQLite在线backup一致性快照 `vocabulary.sqlite3` 与同目录JSON清单，integrity=ok。当前1412词/1篇旧文章/1412条旧使用记录，历史/新事件表均保留，无生产写入。备份与私有数据均Git忽略。旧测试APK/worktree/对话最终清理待新候选用户验收，不提前删除。
+
 ## 2026-11-07 电脑离线语音试听完成，待用户选择
 
 用户反馈手机生成语音仍难用，未给出精确安装版本；该反馈不自动改写其他历史版本的验收结论。用户已同意先做电脑端 Kokoro/Pocket TTS 同三段试听。两套各三段已在本机 CPU 离线生成，试听页面、WAV、实测耗时和 ZIP 完成；唯一结果正文见 [电脑试听记录](probes/pc-tts/README.md)。本轮只新增总控实验脚本和记录，未修改 App、版本、模型基线或手机数据；音质待用户听验，外部逐段音频包导入尚未实现。代码/依赖锁本地 Git 保存，私有文本/权重/音频保持忽略，未推送 GitHub。

@@ -4,6 +4,8 @@
 
 | 对话标题 | 任务 ID | 用户指定类型 | 管理状态 | 目标目录 | 工作区/分支 | 最近汇报 |
 |---|---|---|---|---|---|---|
+| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0 开发中 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio`；GPT-6.1 Sol / Max | 2026-11-07：初始化工具从旧main建树的缺口已修复，0917d1f就绪并续派 |
+| 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0 开发中 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media`；GPT-6.1 Sol / Max | 2026-11-07：初始化工具从旧main建树的缺口已修复，0917d1f就绪并续派 |
 | 总纲 | `01a024cb-1fba-7b23-a357-67eb2ad592b4` | `manager` | 总控 | 项目根目录与 `_manager` | `master` | 2026-08-24 |
 | 功能1 | 当前：`01a02f8c-2b77-7360-9d8f-56d7faa11773`；交接前：`01a024d0-fa64-7382-96e0-920fec364fc5` | `app-feature` | v0.7.0已随saber1.4.0 test.001交付，停止等待设备反馈 | `feature-01-word-memory` | `C:\Users\zzf86\.codex\worktrees\d2f2\Codex_EnglishApp` / `codex/1` | 2026-11-07：99a9547/f5dde44；模块证据见STATUS，设备未执行 |
 | 功能2：词典 | `01a02fd4-7dcb-7882-aad0-0ed84ad3254c` | `app-feature`（用户于 2026-08-24 明确指定） | v0.3.0已随saber1.4.0 test.001交付，停止等待设备反馈 | `feature-02-dictionary` | `C:\Users\zzf86\.codex\worktrees\b83b\Codex_EnglishApp` / `codex/feature-02-dictionary` | 2026-11-07：6402e84/bb21814；模块证据见STATUS，设备未执行 |
@@ -12,6 +14,8 @@
 | 本地模型验证：Qwen语音 | `01a0fd10-c97b-7110-abab-9a56c6f3794b` | `app-feature`（2026-10-03用户追加批准正式语音内嵌，保留独立测试App） | 0.5.0已随主App与独立测试包交付，停止等待设备反馈 | `experiments/tts-device-probe`（同一Library供双宿主使用） | `C:\Users\zzf86\.codex\worktrees\5551\Codex_EnglishApp` / `codex/model-probe`；GPT-6-astra / xhigh | 2026-11-07：b01f3f1/4344e08；第15节完整收据沿用，无速度/设备验收 |
 
 ## 交接审计
+
+- 2026-11-07 双端：新两功能类型由用户明确批准，模型按用户最新指定 GPT-6.1 Sol / Max。先写模块 MANAGER_LINK、DUAL_END_PLAN 和 study-contracts，再建独立对话；工具默认从旧远端main建立detached树，总控确认无修改后建codex分支切到0917d1f并续派，未由功能对话Git。功能1干净分支已快进同一初始化点，按 DUAL_END_BRIEFING 开发0.8.0；Skill按Git外STUDIO_API_BRIEFING扩展唯一词库接口。旧Qwen对话停止新开发，待播放器交接/新候选验收后具名删除；词典和GitHub同步本轮无新派工。上表原版本记录仍是历史交付，不是新双端完成状态。
 
 - 2026-11-07：用户授权全App布局重设计、展开式播放器与语音性能排查。V1_4_0_PLAN.md及三份既有简报已先持久化，跨对话工具成功下发功能1/词典/语音，沿用d2f2/b83b/5551及现有模型设置；目标0.7.0/0.3.0/0.5.0。登记表最近汇报仍为旧完成记录，本次等待主动交接，无新设备证据/远端同步。语音工作区原STATUS发送收据保留。
 

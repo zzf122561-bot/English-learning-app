@@ -1,9 +1,17 @@
 package com.xuesui.englishapp
 
-import com.xuesui.englishapp.modelprobe.runtime.SpeechReadingRequest
-import com.xuesui.englishapp.modelprobe.runtime.SpeechReadingScope
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+
+/** Host-only selection validation; has no model or generation runtime dependency. */
+internal data class PlaybackReadingRequest(
+    val requestId: String,
+    val title: String,
+    val englishParagraphs: List<String>,
+    val scope: ReadingScope,
+    val paragraphIndex: Int?,
+    val sentenceText: String?,
+)
 
 /** Stable across recomposition/rotation. Only a digest, never article text, enters the request ID.
  * Audio retention identity remains the module's document + logical range, not this content ID. */
@@ -13,7 +21,7 @@ internal fun createInlineReadingRequest(
     paragraphs: List<String>,
     paragraphIndex: Int?,
     sentenceText: String?,
-): SpeechReadingRequest? {
+): PlaybackReadingRequest? {
     if (documentId.isBlank() || documentId.length > 1024 || '\u0000' in documentId) return null
     val route = createReadingRoute("inline", title, paragraphs, paragraphIndex, sentenceText) ?: return null
     val digest = MessageDigest.getInstance("SHA-256")
@@ -31,14 +39,14 @@ internal fun createInlineReadingRequest(
     add(route.englishParagraphs.size.toString())
     route.englishParagraphs.forEach(::add)
     val id = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-    return SpeechReadingRequest(
+    return PlaybackReadingRequest(
         requestId = "inline-$id",
         title = title,
         englishParagraphs = route.englishParagraphs,
         scope = when (route.scope) {
-            ReadingScope.FULL -> SpeechReadingScope.FULL
-            ReadingScope.PARAGRAPH -> SpeechReadingScope.PARAGRAPH
-            ReadingScope.SENTENCE -> SpeechReadingScope.SENTENCE
+            ReadingScope.FULL -> ReadingScope.FULL
+            ReadingScope.PARAGRAPH -> ReadingScope.PARAGRAPH
+            ReadingScope.SENTENCE -> ReadingScope.SENTENCE
         },
         paragraphIndex = paragraphIndex,
         sentenceText = sentenceText,
@@ -51,6 +59,6 @@ internal fun createPlaybackReadingRequest(
     title: String,
     paragraphs: List<String>,
     paragraphIndex: Int?,
-): SpeechReadingRequest? = createInlineReadingRequest(
+): PlaybackReadingRequest? = createInlineReadingRequest(
     documentId, title, paragraphs, paragraphIndex, sentenceText = null,
 )

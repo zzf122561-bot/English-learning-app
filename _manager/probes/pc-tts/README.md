@@ -1,5 +1,7 @@
 # 电脑离线语音试听
 
+2026-11-08 当前选择：用户选定 Kokoro，转入 saber Studio，实施入口为 `_manager/DUAL_END_PLAN.md`。Pocket 专用环境/权重已清理，下面试听结果与成品证据保留；历史复现命令不表示当前已安装 Pocket。Kokoro 固定模型/环境暂供新 Studio 复用，后续由 Studio 自身依赖锁接管。
+
 2026-11-07 用户同意先比较 Kokoro 与 Pocket TTS 的三段本地样音。此目录是总控的可行性实验工具，不是新的 App 模块或功能对话；不修改 Android App、模型选择、版本或签名。
 
 ## 范围与文件
