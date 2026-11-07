@@ -1,3 +1,30 @@
 # 当前状态
 
-2026-11-07：总控初始化，目标 0.1.0，待实现。规格见 MANAGER_LINK；没有桌面运行/打包/用户验收证据。
+2026-11-08：Studio 0.1.0 源码候选 **ready_for_integration**。基于总控交接初始化提交 `0917d1f942864090799bdc2dd859a68ccb207122`，功能对话未执行 Git。范围仅本 worktree 的 `desktop-studio`；入口与使用命令见 README，授权见 MANAGER_LINK。未修改公共协议、根 App、版本、签名或其他功能。
+
+## 已完成
+
+PySide6 四页实际接线：严格 DOCX 导入/预览/搜索/重导出/删除工作副本，英文自然段 Kokoro 持久队列和崩溃恢复、单段重做与试听列表，完整学习包导出与校验，受控共享词库增查改/文章和状态筛选、多选，PDF/DOCX 三栏记忆卡和可复现随机/答案页，CSV/XLSX 词条及逐篇使用明细，可调日历间隔复习。后台独立进程复用模型，暂停与失败分开，旧成功音频原子替换。程序和用户数据分离。
+
+## 本轮证据（只覆盖新增 Studio 链路）
+
+- 模块检查共 **61 项通过（复用未受影响的同版结果，修复后仅补受影响项）**：`.local/validation/20261108-004002.xml` 中 56 项通过；当次新增勾选切换用例发现 enum/int 处理问题，已修复，对应 `.local/validation/gui-selection-fix.xml` 1/1 通过；新增窗口化 stdin/stdout/stderr pipe 验证 `.local/validation/windowed-stdio.xml` 1/1 通过；最后仅补冻结/开发默认模型路径、用户配置优先级和旧快照保持的 `.local/validation/model-resource-paths.xml` 3/3 通过。前次 55/55 记录亦保留，但不重复计数。覆盖共同 UTF-16/NFC/SHA 样例、普通数字/软换行、严格错误、暂停/失败/取消/恢复/替换、包结构/哈希/WAV/空间、跨天/间隔/重置、分页/快照/导出及 Qt 操作。
+- 外部 Skill 接线：由本程序子进程 `--skill-gateway --skill-test-db ...` 执行真实精确外部脚本，capabilities/upsert/query/update_meaning/snapshot 在本模块 `.local` 隔离 schema 2 库通过；未读取或写入生产库。Skill 自有 11 组新接口与 6 组旧回归沿用总控交接，未重跑。
+- 真实 Kokoro：`.local/runtime-20261108-normal/RESULT.json` 和同目录日志、`synthetic.saber.zip`、`synthetic-resumed.saber.zip`。固定 Heart / 1.0 / CPU2，worker 禁网；两段合成 fixture 生成并验证完整包，22.390 秒为含进程/模型启动的本次墙钟时间。第一段已提交、第二段运行时终止进程，恢复后 attempts 为 `[1,2]`，首段音频不变。
+- 授权长文：精确原路径存在，原文件只读。完整解析 118 段/1412 目标（含软换行）；仅最长英文第 59 段（599 字符）生成，音频 32.025 秒，本次墙钟 29.719 秒。**未生成/验收全篇长文音频**，没有逐字听验或语音识别结论。
+- 原生 Windows Qt：`.local/native-gui/RESULT.json`、`page-*.png`、`vocabulary-*.png`，四页与三个生词子视图运行并操作；查询、逐项勾选、任务控制、复习评分另由 Qt 用例覆盖。这是自动运行证据，不等同用户验收。
+- 合成导出版面：`.local/visuals/RESULT.json`、`contact-sheet.png` 及单页 PNG。原生 PDF 6 页、Word 实际导出 PDF 6 页、Excel 两表实际导出 PDF 2 页；核对中文、三栏留白、无内容截断、随机顺序、独立答案对应；DOCX 固定列宽/不可拆行，XLSX 冻结行/筛选/列宽/文本类型另经结构检查。发现并修正了 Word 初版分页超出和无头 Qt 字体发现问题。
+- 构建准备：`requirements.lock` 112 项、`SaberStudio.spec`、`tools/setup-build.ps1`、`build.ps1`、`verify_frozen.py` 已备。按总控根仓库 `desktop-studio/MANAGER_LINK.md` 的 2026-11-08 追加授权，spec 只读收集已登记模型与来源许可，冻结默认 `sys._MEIPASS/models/kokoro`，开发默认原固定资源；用户显式路径和已排队快照不改。所有依赖 metadata/随附许可和 THIRD_PARTY_NOTICES 随目录保留。只补路径测试，没有重跑已有 UI/导出/引擎/队列。spec 语法通过，正式构建脚本未执行，未生成桌面发布目录或 APK。
+- 总控首次执行安装环境时因全局 PyTorch extra-index / uv first-index 解析失败（`.local/setup-build.log`）。按定向授权已移除 lock 和生成器的全局 extra-index，setup 改用 `uv pip sync --torch-backend cpu`；与原两份依赖来源逐行集合比较，全部 112 个固定依赖行不变，PowerShell 脚本语法通过。未使用 unsafe 策略或降级，没有重跑产品测试；实际干净安装和冻结构建待总控重试。
+
+## 数据与边界
+
+新增自有 `library.sqlite3` schema 1，显式初始化，已有未知版本拒绝打开；只含文章/任务/音频指针、稳定词 ID 的复习状态与评分日志，没有可分配词号的词库。仅测试数据落本模块 `.local`。外部词库 schema 2 按 capabilities/已授权协议检查，错路径/缺库/版本不符停止读写。外部 Skill/数据库不复制进程序包；固定模型仅由 spec 收集进忽略的构建产物，不复制进跟踪源码。无公共契约变更，无基线行为删改。
+
+首次普通沙箱真实生成因 espeak-ng fallback 不可用而按规则失败，记录在 `.local/runtime-20261108/`。经执行工具正常权限审批后相同链路通过，未移除检查、未绕过平台拒绝、未下载模型。原开发环境仅只读复用已授权试听依赖；不将此证据当作冻结目录独立启动证明。
+
+## 待总控
+
+接收模块差异并执行本地 Git 集成；在干净构建环境按 README 执行正式 PyInstaller onedir 构建、冻结 exe 的外部 Skill/离线生成/导出及可见窗口验证（含脱离开发 Python/PATH）。再做手机真实学习包导入/重复更新和播放接线、设备验证与用户听感/业务验收。模块自动测试不替代这些层级。测试二进制/数据库/私有长文/音频/.local 不进入 Git。
+
+已按 MANAGER_LINK 向总控报告后，功能对话停止等待后续授权。
