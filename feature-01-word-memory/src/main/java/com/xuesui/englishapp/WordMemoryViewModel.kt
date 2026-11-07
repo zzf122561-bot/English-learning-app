@@ -11,6 +11,8 @@ import com.xuesui.englishapp.data.NotebookRepository
 import com.xuesui.englishapp.data.StudySegmentWithTargets
 import com.xuesui.englishapp.docx.DocxFormatException
 import com.xuesui.englishapp.docx.DocxNotebookParser
+import com.xuesui.englishapp.study.NotebookDeletionFailure
+import com.xuesui.englishapp.study.deleteNotebookAndNotify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -51,6 +53,8 @@ class WordMemoryViewModel(
 
     private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)
     val importState: StateFlow<ImportState> = _importState.asStateFlow()
+    private val _deletionMessage = MutableStateFlow<String?>(null)
+    val deletionMessage: StateFlow<String?> = _deletionMessage.asStateFlow()
     private var importJob: Job? = null
     private val dictationJobs = mutableMapOf<Long, Job>()
     private var positionJob: Job? = null
@@ -95,8 +99,21 @@ class WordMemoryViewModel(
         if (title.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) { repository.renameNotebook(id, title) }
     }
-    fun deleteNotebook(id: Long) {
-        viewModelScope.launch(Dispatchers.IO) { repository.deleteNotebook(id) }
+    fun clearDeletionMessage() { _deletionMessage.value = null }
+
+    fun deleteNotebook(id: Long, onDocumentDeleted: (String, String?) -> Unit = { _, _ -> }) {
+        viewModelScope.launch {
+            val failure = deleteNotebookAndNotify(
+                notebookId = id,
+                deleteNotebook = { withContext(Dispatchers.IO) { repository.deleteNotebookWithIdentity(it) } },
+                onDocumentDeleted = onDocumentDeleted,
+            )
+            _deletionMessage.value = when (failure) {
+                NotebookDeletionFailure.DATABASE -> "删除失败，学习档案仍保留，请重试。"
+                NotebookDeletionFailure.NOTIFICATION -> "学习档案已删除，但音频清理通知未完成。"
+                null -> null
+            }
+        }
     }
     fun setChineseVisible(segmentId: Long, visible: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { repository.setChineseVisible(segmentId, visible) }

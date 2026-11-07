@@ -38,7 +38,7 @@ interface NotebookDao {
     suspend fun renameNotebook(notebookId: Long, title: String, updatedAt: Long)
 
     @Query("DELETE FROM notebooks WHERE id = :notebookId")
-    suspend fun deleteNotebook(notebookId: Long)
+    suspend fun deleteNotebook(notebookId: Long): Int
 
     @Query("UPDATE study_segments SET chineseVisible = :visible WHERE id = :segmentId")
     suspend fun setChineseVisible(segmentId: Long, visible: Boolean)

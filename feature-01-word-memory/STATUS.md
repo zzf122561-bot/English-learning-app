@@ -1,6 +1,22 @@
 # 功能 1 当前状态（Android Library）
 
-当前交付：v0.8.0 双端文档桥接，来源为总控提供的 0917d1f 初始化基线及本模块增量。数据库与公共契约已按本轮授权向前扩展；自动测试、Android 测试源码编译和设备验收分别记录如下，旧证据保留在后文。
+当前交付：v0.8.0 双端文档桥接及删除成功通知。总控已将初次交付提交为 49970c3 并合入 master；本次只补 2026-11-08 删除事件，旧验证直接沿用。自动测试、Android 测试源码编译和设备验收分别记录如下。
+
+## 2026-11-08 删除事件定向补充
+
+- `WordMemoryFeature` 末尾追加默认空的 `onDocumentDeleted(documentId, articleId?)`。事务提交后才通知一次；取消确认、数据库失败和已经不存在的记录不通知。旧内容无法形成有效身份时以 null 通知，仍可正常删除。完整宿主语义见 `PUBLIC_CONTRACT.md`。
+- 身份计算复用已验证的 `StudyDocumentMapping`/`StudyIdentity`，与删除同在本模块事务内完成；不读取媒体，不改变 schema/迁移，Room 仍为 3。
+- 确认后的事务与通知交接由 ViewModel 完成并使用 NonCancellable，独立于列表行是否消失。界面分别提示数据库删除失败、或文章已删但宿主通知失败；后者不重删、不自动重复回调。
+- 定向命令：
+
+```powershell
+& 'feature-01-word-memory\tools\test-module.ps1' -Tasks @(':feature-01-word-memory:testDebugUnitTest', '--tests', 'com.xuesui.englishapp.study.NotebookDeletionTest', ':feature-01-word-memory:compileDebugAndroidTestKotlin', ':feature-01-word-memory:assembleDebug')
+```
+
+- 结果：6 tests / 0 failures / 0 errors / 0 skipped；只执行新增删除通知 JVM 测试，覆盖事务函数成功返回后单次通知、删除失败、无有效身份、已不存在、确认后作用域取消、宿主通知抛错。没有重跑旧桥接/parser/迁移测试。
+- 新增 `NotebookDeletionRepositoryTest` 的实际事务/重复文章共享身份/无效旧身份/删除失败测试，以及 `NotebookDeletionUiTest` 的取消确认/确认后列表行消失测试，全部 Android 测试源码编译成功；当前无设备，未执行这些仪器测试，不记为真实数据库或触摸验收。
+- 新 AAR：`build/outputs/aar/feature-01-word-memory-debug.aar`，340869 bytes，SHA-256 `C4796779A7C4AC50592DAEB6081A2F53759D3064896804BBBF10525FB8F0299B`；APK 数量 0。
+- 总控待办：接入新回调并立即持久登记清理请求，查询 articleId 其余笔记本引用后决定媒体删除，失败保留待重试记录。事件为进程内提交后通知，不声明跨进程崩溃原子交接；宿主的持久清理/恢复和真机验证仍待集成。完成本次报告后等待。
 
 ## v0.8.0 当前状态与证据
 
@@ -19,7 +35,7 @@
 
 - 首轮 8 项桥接测试＋1 项受影响的去生成提示测试，全部通过；随后新增存储实体转换测试，单独执行 1 项通过。合计 10 项不同 JVM 测试通过，0 失败/错误/跳过。覆盖共同 fixture 的 article/paragraph/spoken SHA、非 BMP UTF-16、NFC/换行重算、正常数字、中文目标乱序、旧编号兼容、标题/文件名不影响身份、正文变化、非法范围与代理对拒绝。
 - 全部 Android 测试源码编译成功，包括新增 gateway 的重复导入/状态保护、旧无 hash/重复文章、并发、内容新版、非法导入、中途存储失败回滚、重启测试；新增 2→3/1→3 迁移测试；新增导包按钮与更新后的纯播放/无生成 UI 测试。没有设备，以上仪器测试未执行，不记为数据库运行或触摸通过。
-- 最终 AAR：`build/outputs/aar/feature-01-word-memory-debug.aar`，322581 bytes，SHA-256 `C448094FDBB863B352D49FF8F0ACDDFDF3EC9D9860C1646C495004DC3B1C8B33`。功能目录 APK 数量为 0。
+- 初次文档桥接 AAR（49970c3 阶段）：`build/outputs/aar/feature-01-word-memory-debug.aar`，322581 bytes，SHA-256 `C448094FDBB863B352D49FF8F0ACDDFDF3EC9D9860C1646C495004DC3B1C8B33`。该路径现为上述删除事件补充的新 AAR，初次历史值仅供追溯；功能目录 APK 数量为 0。
 - 测试脚本统一携带 `--configure-on-demand --no-daemon --no-configuration-cache --max-workers=2`，只读总控授权的主工作区 hosts，经 `JAVA_TOOL_OPTIONS` 传给测试进程并在 finally 恢复进程环境。
 - 首次沙箱启动 Gradle 无法加载 `native-platform.dll`，未进入编译；同一命令经平台批准在沙箱外执行成功。其后无产品测试失败；保留现有 Compose 测试 API/资源 API 弃用警告，不扩大为本轮重构。
 - 最新定向结果位于 `build/test-results/testDebugUnitTest`，该目录会随筛选运行覆盖；首轮 9 项结果以本节及本轮工具回执为证据。未重复执行未变化的旧 39 项/parser 测试。

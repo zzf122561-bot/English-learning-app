@@ -109,11 +109,14 @@ fun WordMemoryApp(
         paragraphIndex: Int?,
     ) -> Unit)?,
     onImportStudyPackage: (() -> Unit)?,
+    onDocumentDeleted: (String, String?) -> Unit,
 ) {
     val notebooks by model.notebooks.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeNotebook by model.activeNotebook.collectAsStateWithLifecycle(initialValue = null)
     val segments by model.activeSegments.collectAsStateWithLifecycle(initialValue = emptyList())
     val importState by model.importState.collectAsStateWithLifecycle()
+    val deletionMessage by model.deletionMessage.collectAsStateWithLifecycle()
+    val currentDocumentDeleted by rememberUpdatedState(onDocumentDeleted)
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { model.importDocx(context.contentResolver, it) }
@@ -125,7 +128,9 @@ fun WordMemoryApp(
             onImport = { picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) },
             onOpen = model::openNotebook,
             onRename = model::renameNotebook,
-            onDelete = model::deleteNotebook,
+            onDelete = { id ->
+                model.deleteNotebook(id) { documentId, articleId -> currentDocumentDeleted(documentId, articleId) }
+            },
             onImportStudyPackage = onImportStudyPackage,
         )
     } else {
@@ -167,6 +172,14 @@ fun WordMemoryApp(
             title = { Text("这份 Word 暂时无法导入") },
             text = { Text(state.message) },
             confirmButton = { TextButton(onClick = model::clearImportError) { Text("知道了") } },
+        )
+    }
+    deletionMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = model::clearDeletionMessage,
+            title = { Text("删除结果") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = model::clearDeletionMessage) { Text("知道了") } },
         )
     }
 }

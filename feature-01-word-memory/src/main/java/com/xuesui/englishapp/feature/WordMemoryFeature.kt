@@ -26,9 +26,10 @@ fun WordMemoryFeature(
         paragraphIndex: Int?,
     ) -> Unit)? = null,
     onImportStudyPackage: (() -> Unit)? = null,
+    onDocumentDeleted: (documentId: String, articleId: String?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current.applicationContext
     val repository = NotebookRepository(WordMemoryDatabase.getInstance(context))
     val model: WordMemoryViewModel = viewModel(factory = WordMemoryViewModel.Factory(repository))
-    WordMemoryApp(model, onLookupRequested, onReadingRequested, readingContent, playbackControl, onImportStudyPackage)
+    WordMemoryApp(model, onLookupRequested, onReadingRequested, readingContent, playbackControl, onImportStudyPackage, onDocumentDeleted)
 }
