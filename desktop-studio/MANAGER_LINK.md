@@ -51,3 +51,5 @@ Kokoro 按原试听路径/依赖锁使用本地 config/weight/voice，核对已�
 回复仍为 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`，报告具体根因、最小改动、验证边界和重打包要求，随后停止；不执行 Git、不发布目录或 APK。
 
 同次冻结组件验证补充：四种导出 PDF/DOCX/CSV/XLSX 均实际成功，证据为 `.local/frozen-smoke-09cb50aa/COMPONENT_RESULT.json`。worker 因缺失 `_internal/language_tags/data/json/index.json` 将首段记为 failed，第二段 pending；完整包导出正确拒绝。允许本次同时补 phonemizer/language_tags 必需静态数据收集，以及由真实冻结运行暴露的相邻依赖缺口。依然不改生成算法/业务逻辑、不重复已通过导出；总控修复后只补窗口/生成/完整包门禁。可读该隔离库仅 jobs/tasks 的状态/错误，不能扩读生产库。
+
+同日后续：d5efdd4/b525b00 已由总控提交集成，新缓存 b525b00-t1 正式构建成功，冻结 GUI 不再提前退出（5秒存活）；worker 已通过 language_tags 并进入模型加载，但失败为 `No module named 'spacy_curated_transformers'`，完整包再次正确拒绝。仅扩展当前冻结依赖任务：检查 spaCy/Thinc 的 metadata entry points 动态注册与其同链依赖的 hidden imports/data，补齐已有112锁定依赖中实际需要的内容，不新增模型、不改业务、不改锁定版本。请一次检查这条动态注册链，避免只补一个名字后又遗漏同组注册器；不泛扫无关代码。额外只读根 `desktop-studio/.local/frozen-runtime-b525b00-t1/RESULT.json`、`worker.stderr.log` 和该目录 `data/library.sqlite3` 的 jobs/tasks 状态错误；可只读新候选 `_manager/local/studio-build/b525b00-t1/SaberStudio/`。报告最小修复/测试后等待总控，不自行正式打包。此前导出/Skill与Qt修复证据继续沿用。
