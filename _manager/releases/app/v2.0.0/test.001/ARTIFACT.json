@@ -118,5 +118,8 @@
     ":app:testDebugUnitTest",
     ":app:assembleRelease"
   ],
-  "deviceAcceptance": "pending user overwrite install: old study/dictionary data, package import/update, playback and upgrade cleanup"
+  "deviceAcceptance": "user self-test overall confirmed on 2026-11-08; scope and limits in ACCEPTANCE.md; no manager device execution",
+  "releaseStatus": "formal_same_binary",
+  "formalTag": "app-v2.0.0",
+  "acceptanceRecord": "ACCEPTANCE.md"
 }
