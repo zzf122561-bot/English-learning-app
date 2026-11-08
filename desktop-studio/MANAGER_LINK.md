@@ -55,3 +55,7 @@ Kokoro 按原试听路径/依赖锁使用本地 config/weight/voice，核对已�
 同日后续：d5efdd4/b525b00 已由总控提交集成，新缓存 b525b00-t1 正式构建成功，冻结 GUI 不再提前退出（5秒存活）；worker 已通过 language_tags 并进入模型加载，但失败为 `No module named 'spacy_curated_transformers'`，完整包再次正确拒绝。仅扩展当前冻结依赖任务：检查 spaCy/Thinc 的 metadata entry points 动态注册与其同链依赖的 hidden imports/data，补齐已有112锁定依赖中实际需要的内容，不新增模型、不改业务、不改锁定版本。请一次检查这条动态注册链，避免只补一个名字后又遗漏同组注册器；不泛扫无关代码。额外只读根 `desktop-studio/.local/frozen-runtime-b525b00-t1/RESULT.json`、`worker.stderr.log` 和该目录 `data/library.sqlite3` 的 jobs/tasks 状态错误；可只读新候选 `_manager/local/studio-build/b525b00-t1/SaberStudio/`。报告最小修复/测试后等待总控，不自行正式打包。此前导出/Skill与Qt修复证据继续沿用。
 
 下一冻结差异：f9c4ef0-t1 已干净构建，注册模块可加载，但 worker 报 `Can't get source for <class 'curated_transformers.models.output.PyTorchTransformerOutput'>. TorchScript requires source access...`。当前 `collect_all(...include_py_files=False)` 没有保留此动态编译所需的源码。请只修这个注册链的 source-access 收集（如有需要包含相邻 runtime .py），不禁用 TorchScript/不改模型或生成语义。总控会先在自己的短路径诊断副本中添加锁定环境相同 runtime 源码并跑真实worker定位后续缺口，你不重复跑worker；交接最小 spec/helper 修复与静态映射证据即可。允许只读根 `desktop-studio/.local/frozen-runtime-f9c4ef0-t1/RESULT.json`、`worker.stderr.log` 与隔离jobs/tasks错误；报告后等待总控最终干净构建。
+
+## 总控集成完成（2026-11-08）
+
+源码已提交c7dee0b，归档0.1.0 test.001，118段恢复/完整包与手机JVM互通通过；用户确认四个主页面。允许本功能只读根仓库 `_manager/releases/studio/v0.1.0/test.001/RELEASE.md` 和同目录 `ARTIFACT.json` 两个文件作为后续版本上下文。旧诊断/构建副本已被验证后的归档替代并清理，勿再依赖其路径。没有新开发任务，不复测、不再发送纯确认回执，等待用户或总控明确下发后续增量。
