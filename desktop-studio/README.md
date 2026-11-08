@@ -1,6 +1,6 @@
 # saber Studio 0.1.0
 
-Windows x64 本地短文与语音工作台。四个入口为短文库、生词本、生成任务、设置；当前交付为可运行源码候选，集成状态与证据见 [STATUS.md](STATUS.md)。PyInstaller 正式目录构建由总控执行。
+Windows x64 本地短文与语音工作台。四个入口为短文库、生词本、生成任务、设置；总控已交付0.1.0 test.001目录候选，程序在根仓库 `_manager/artifacts/studio/v0.1.0/test.001/SaberStudio/SaberStudio.exe`。本机独立生成、118段恢复、完整包互通及用户四页确认见 [发布记录](../_manager/releases/studio/v0.1.0/test.001/RELEASE.md)，模块证据见 [STATUS.md](STATUS.md)。正式构建仍由总控执行。
 
 ## 日常使用
 

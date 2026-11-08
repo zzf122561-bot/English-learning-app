@@ -4,7 +4,7 @@
 
 | 对话标题 | 任务 ID | 用户指定类型 | 管理状态 | 目标目录 | 工作区/分支 | 最近汇报 |
 |---|---|---|---|---|---|---|
-| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0源码已集成，定向修复冻结依赖 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio`；GPT-6.1 Sol / Max | 2026-11-08：24eb07e/f3ad1bc；模块61项证据沿用，冻结Qt/data缺口见MANAGER_LINK |
+| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0候选已归档，功能对话停止等待 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio`；GPT-6.1 Sol / Max | 2026-11-08：c7dee0b；冻结生成通过，四页用户确认；118段恢复/完整包互通通过，待手机用户验收 |
 | 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0已集成，停止等待设备反馈 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media`；GPT-6.1 Sol / Max | 2026-11-08：d1ca2d0/6a07c67；54项模块证据及实际Studio包互通1项通过，无设备验收 |
 | 总纲 | `01a024cb-1fba-7b23-a357-67eb2ad592b4` | `manager` | 总控 | 项目根目录与 `_manager` | `master` | 2026-08-24 |
 | 功能1 | 当前：`01a02f8c-2b77-7360-9d8f-56d7faa11773`；交接前：`01a024d0-fa64-7382-96e0-920fec364fc5` | `app-feature` | v0.8.0含删除事件已集成，停止等待设备反馈 | `feature-01-word-memory` | `C:\Users\zzf86\.codex\worktrees\d2f2\Codex_EnglishApp` / `codex/1` | 2026-11-08：49970c3及333f767；新增10+6项与Android编译证据沿用，设备未执行 |

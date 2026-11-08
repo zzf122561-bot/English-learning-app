@@ -4,7 +4,7 @@
 
 手机saber2.0.0 test.001已从干净4691ae1签名归档，114,561,401 bytes；产物、真实Studio两段包→手机生产校验/安装/重复导入JVM证据及未完成设备验收只维护于 [发布记录](releases/app/v2.0.0/test.001/RELEASE.md)。在整包验证与41844c6检查点之后，根工作区244份旧生成源码/宿主/构建资产按用户“替换后再删”退出，边界检查继续通过。旧Qwen独立工作树/对话等待新候选用户验收。
 
-Studio源码24eb07e已集成f3ad1bc，模块/真实两段恢复/原生GUI/导出版面证据沿用desktop-studio/STATUS.md。干净隔离112依赖安装及PyInstaller短路径目录构建已通过；首次长路径COLLECT失败保留日志。冻结程序外部Skill接口、DOCX导入、PDF/DOCX/CSV/XLSX导出实际成功，但GUI QtWidgets DLL加载和worker language_tags数据遗漏使完整运行门槛未通过，按desktop-studio/MANAGER_LINK.md定向续派修复；不得交付为可用桌面候选。失败证据位于该功能工作树`.local/frozen-smoke-09cb50aa/`。全118段中断恢复与完整包验证待修复后执行，不把源码测试代替独立程序运行。
+Studio0.1.0 test.001已从干净c7dee0b构建归档，独立程序实际两段生成/完整包通过；用户已确认四个主页面正常显示与切换。118段中断恢复及完整包JVM互通均已通过，所有产物身份、打包失败修正与分层证据只维护于 [电脑发布记录](releases/studio/v0.1.0/test.001/RELEASE.md)。功能对话停止等待，当前仍为候选。
 
 以下为已接收的实施过程记录，涉及“等待/待编译”等措辞表示当时状态，当前结果以上方和对应发布记录为准。
 
