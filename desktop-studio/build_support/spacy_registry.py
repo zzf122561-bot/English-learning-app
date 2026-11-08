@@ -27,10 +27,12 @@ def registry_dependencies():
         data += group_data
         hidden += group_hidden
     # Registered callables also depend on Cython tokenizers and model components.
-    # Collect the runtime closure, excluding their upstream tests and toy model fixtures.
+    # TorchScript inspects the original class/function source at runtime (including
+    # curated_transformers.models.output.PyTorchTransformerOutput). Preserve the .py
+    # files alongside the importable modules, excluding upstream tests/toy fixtures.
     for package in ("spacy_curated_transformers", "curated_transformers", "curated_tokenizers"):
         package_data, package_binaries, package_hidden = collect_all(
-            package, include_py_files=False, filter_submodules=runtime_module,
+            package, include_py_files=True, filter_submodules=runtime_module,
             exclude_datas=["tests/**", "**/tests/**"], on_error="raise",
         )
         data += package_data
