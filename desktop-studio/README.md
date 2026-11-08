@@ -56,6 +56,8 @@ pwsh -NoProfile -File tools/build.ps1
 
 Analysis 使用受限的构建进程 PATH 和原生文件来源检查，避免继承的 Codex/Poppler/libheif DLL 混入 Qt 依赖；该环境仅在 Analysis 期间生效，随后恢复。另显式收集 phonemizer 所需 `language_tags/data/json` 全部静态表。依赖收集策略变动后使用新 BuildId/缓存目录，不沿用旧 Analysis 缓存。诊断与增量证据见 STATUS。
 
+spaCy/Thinc 的外部注册器通过实际安装 metadata 的 `spacy_*` / `thinc_*` entry points 收集，包含其指向模块；同链 curated transformer/tokenizer 的运行子模块、扩展和数据一起收集，排除上游测试/玩具模型。保留 metadata 和打包模块是两个必要环节，入口收集采用 [PyInstaller collect_entry_point](https://pyinstaller.org/en/v6.16.0/hooks.html#PyInstaller.utils.hooks.collect_entry_point)。不增加模型或改变锁定版本。
+
 总控还需在不依赖开发 Python/PATH 的目录中检查可见窗口、实际交互、音频输出和外部资源路径，再进行两端学习包接线及用户验收。打包时保留依赖随附许可证；本模块未执行正式构建、Git 或发布。
 
 实现参考 [Qt QMediaPlayer 文档](https://doc.qt.io/qtforpython-6/PySide6/QtMultimedia/QMediaPlayer.html)、[PyInstaller hooks 文档](https://pyinstaller.org/en/stable/hooks.html) 与 [Kokoro 官方代码](https://github.com/hexgrad/kokoro)。
