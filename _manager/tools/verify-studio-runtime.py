@@ -50,6 +50,11 @@ def main():
         record()
         if child.returncode:
             raise RuntimeError('Frozen ' + label + ' failed; see private diagnostics')
+        # The worker emits one progress JSON object per completed paragraph.
+        # Its successful output is JSONL, unlike a single command result.
+        if label == 'worker':
+            (root / 'worker.stdout.jsonl').write_bytes(child.stdout)
+            return {}
         return json.loads(child.stdout) if child.stdout.strip() else {}
 
     try:
