@@ -28,6 +28,16 @@ PySide6 四页实际接线：严格 DOCX 导入/预览/搜索/重导出/删除�
 
 状态为 **ready_for_integration（依赖修正待总控用新缓存重打包门禁）**。旧候选不能因隔离导入成功而提高验收级别；总控需新 BuildId 与新 Analysis/cache，接入修改后仅补实际冻结窗口、worker/完整包。原导出和 Skill/DOCX 证据继续有效；依赖来源检查若发现旧缓存，应重建缓存而非放行外来 DLL。
 
+### 同日 spaCy/Thinc 动态注册增量
+
+继承总控结果：`b525b00-t1` 新缓存构建成功，冻结 Qt 窗口 5 秒存活门禁通过；worker 已通过 language_tags 并进入模型加载，下一处缺失为 `No module named 'spacy_curated_transformers'`，完整包继续正确拒绝。来源为总控根仓库 `desktop-studio/.local/frozen-runtime-b525b00-t1/RESULT.json` 和定向简报；冻结窗口仍未被提升为用户交互验收。
+
+原 spec 复制了所有 metadata，但标准 spaCy hook 只收集 spaCy 包自身，不能覆盖 metadata 指向的外部动态注册器。本轮新增 `build_support/spacy_registry.py`，按锁定环境实际 `spacy_*`/`thinc_*` 分组使用 PyInstaller `collect_entry_point` 收集模块和 metadata；同链 `spacy_curated_transformers`、`curated_transformers`、`curated_tokenizers` 收集 runtime 子模块、Cython 扩展和数据，排除其上游测试/玩具模型。spec 接入该计划；没有改变注册规则、生成算法、版本或 112 项锁定依赖，也没有新模型。
+
+本轮只运行 `tests/test_spacy_registry_freezing.py`：**2/2 通过**，`.local/validation/spacy-registry-freezing.xml`。检查整个已安装注册组的模块覆盖、三个 tokenizer 扩展与非测试数据；网络连接被禁止时逐个加载全部入口，并验证 spaCy factory/architecture 与 Thinc layer/model_loader 的实际注册查找。完整计划与逐入口结果为 `.local/spacy-registries/collection.json`、`entrypoint-loads.json`，spec 语法通过。一个既有 torch.jit 弃用提示不影响通过；未运行模型推理、冻结 worker、Qt/Skill/导出或旧业务测试。
+
+**待总控**接收该增量，用新干净提交、新缓存重建，只补冻结 worker 与完整包门禁；此前 Qt 存活、导出、Skill/DOCX 及源模块证据继续沿用。入口在开发解释器内解析成功不代表新冻结产物已通过，冻结运行仍由总控执行。
+
 ## 数据与边界
 
 新增自有 `library.sqlite3` schema 1，显式初始化，已有未知版本拒绝打开；只含文章/任务/音频指针、稳定词 ID 的复习状态与评分日志，没有可分配词号的词库。仅测试数据落本模块 `.local`。外部词库 schema 2 按 capabilities/已授权协议检查，错路径/缺库/版本不符停止读写。外部 Skill/数据库不复制进程序包；固定模型仅由 spec 收集进忽略的构建产物，不复制进跟踪源码。无公共契约变更，无基线行为删改。

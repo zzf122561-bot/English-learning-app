@@ -9,6 +9,7 @@ root = Path(SPECPATH)
 sys.path.insert(0, str(root))
 from studio.worker import verify_model
 from build_support.freezing import assert_binary_sources, isolated_dll_search, language_tag_data
+from build_support.spacy_registry import registry_dependencies
 
 model_source = Path("D:/Codex_Project/Codex_EnglishApp/_manager/local/pc-tts-audition/models/kokoro")
 verify_model(model_source)
@@ -20,6 +21,10 @@ datas += [(str(model_source / name), "models/kokoro") for name in
           ("config.json", "model.pth", "af_heart.pt", "sources.json", "MODEL_CARD.md")]
 datas += [(str(root / "THIRD_PARTY_NOTICES.md"), "licenses")]
 datas += language_tag_data()
+registry_data, registry_binaries, registry_hidden = registry_dependencies()
+datas += registry_data
+binaries += registry_binaries
+hidden += registry_hidden
 for package in ("kokoro", "misaki", "espeakng_loader", "phonemizer", "en_core_web_sm"):
     data, binary, imports = collect_all(package)
     datas += data
