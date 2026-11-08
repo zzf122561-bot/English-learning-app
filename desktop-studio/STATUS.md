@@ -38,6 +38,16 @@ PySide6 四页实际接线：严格 DOCX 导入/预览/搜索/重导出/删除�
 
 **待总控**接收该增量，用新干净提交、新缓存重建，只补冻结 worker 与完整包门禁；此前 Qt 存活、导出、Skill/DOCX 及源模块证据继续沿用。入口在开发解释器内解析成功不代表新冻结产物已通过，冻结运行仍由总控执行。
 
+### 同日 TorchScript 源文件访问增量
+
+总控报告 `f9c4ef0-t1` 新冻结包已加载注册器，下一处错误为 TorchScript 无法读取 `curated_transformers.models.output.PyTorchTransformerOutput` 的 `.py` 源码。前轮 helper 的 `include_py_files=False` 只保留可导入模块，未保留该动态编译链所需的磁盘源码。
+
+本轮仅把 `build_support/spacy_registry.py` 中三个既有 curated runtime 包的 `include_py_files` 改为 True，继续排除上游 tests/玩具模型。既有 spec 通过该 helper 的 data 结果收集原始 `.py`，无需改变 TorchScript、worker 输出、模型或生成语义。112 个锁定版本不变。
+
+仅新增并运行 `tests/test_torchscript_source_mapping.py`：**1/1 通过**，`.local/validation/torchscript-source-mapping.xml`。实际收集计划覆盖 `spacy_curated_transformers` 27、`curated_transformers` 25、`curated_tokenizers` 1，共 **53 个 runtime .py**；冻结相对路径、全部原始字节和 Python 语法核对通过，必需 output.py 含目标类定义。完整映射为 `.local/spacy-source-access/mapping.json`。没有运行 worker/推理或复跑原注册器、Qt、Skill、导出与旧业务。
+
+继承总控同日诊断消息：其短路径副本只补入上述三个同版包的 53 个 runtime `.py` 后，两段任务均 completed、attempts `[1,1]`，未出现新的生产运行错误；总控修正自身 JSONL 读取后续做完整包导出。这是诊断副本结果，最终干净重建及完整包门禁仍由总控执行，当前不提升正式候选/用户验收级别。本增量为 ready_for_integration，交接后等待。
+
 ## 数据与边界
 
 新增自有 `library.sqlite3` schema 1，显式初始化，已有未知版本拒绝打开；只含文章/任务/音频指针、稳定词 ID 的复习状态与评分日志，没有可分配词号的词库。仅测试数据落本模块 `.local`。外部词库 schema 2 按 capabilities/已授权协议检查，错路径/缺库/版本不符停止读写。外部 Skill/数据库不复制进程序包；固定模型仅由 spec 收集进忽略的构建产物，不复制进跟踪源码。无公共契约变更，无基线行为删改。
