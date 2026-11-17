@@ -2,14 +2,15 @@
 param(
     [Parameter(Mandatory)][string]$SourceWorktree,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,24}$')][string]$BuildId,
-    [string]$CacheDirectory = ''
+    [string]$CacheDirectory = '',
+    [string]$BuildPython = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $sourceRoot = [IO.Path]::GetFullPath($SourceWorktree)
 $module = Join-Path $sourceRoot 'desktop-studio'
-$python = Join-Path $module '.local/build-venv/Scripts/python.exe'
+$python = if ($BuildPython) { [IO.Path]::GetFullPath($BuildPython) } else { Join-Path $module '.local/build-venv/Scripts/python.exe' }
 if (!(Test-Path -LiteralPath $python)) { throw 'Prepare the isolated locked build environment first' }
 if (@(& git -C $sourceRoot status --porcelain).Count) { throw 'Studio builds require a clean source checkout' }
 $commit = (& git -C $sourceRoot rev-parse HEAD).Trim()

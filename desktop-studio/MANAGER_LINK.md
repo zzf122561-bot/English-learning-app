@@ -59,3 +59,11 @@ Kokoro 按原试听路径/依赖锁使用本地 config/weight/voice，核对已�
 ## 总控集成完成（2026-11-08）
 
 源码已提交c7dee0b，归档0.1.0 test.001，118段恢复/完整包与手机JVM互通通过；用户确认四个主页面。允许本功能只读根仓库 `_manager/releases/studio/v0.1.0/test.001/RELEASE.md` 和同目录 `ARTIFACT.json` 两个文件作为后续版本上下文。旧诊断/构建副本已被验证后的归档替代并清理，勿再依赖其路径。没有新开发任务，不复测、不再发送纯确认回执，等待用户或总控明确下发后续增量。
+
+## 2026-11-17 安装位置兼容修复（本次增量）
+
+用户要求带可选择安装目录的离线 EXE 安装包。总控复用 c7dee0b 归档安装到中文/空格目录后，8267 个文件与原归档全部相同，Skill 接口、DOCX 和 GUI 存活通过，但首次真实 worker 退出：`Error processing file 'D:/a/espeakng-loader/espeakng-loader/espeak-ng/_dynamic/share/espeak-ng-data\\phontab': No such file or directory.` 原英文路径归档生成证据仍有效。请仅定位并修复 espeak-ng native 数据目录在中文/空格/较长安装位置下的资源定位；不得仅限制用户只能选英文目录，不改模型、音效、任务、数据库或其他功能。
+
+仍在登记 worktree `C:/Users/zzf86/.codex/worktrees/6bc7/Codex_EnglishApp` 的 desktop-studio 内实现/测试，不 Git、不正式打包。可只读根仓库本 MANAGER_LINK.md（本段优先于工作树旧简报）、`desktop-studio/studio/worker.py`、`desktop-studio/SaberStudio.spec`、`desktop-studio/tools/verify_frozen.py`、`desktop-studio/.local/frozen-smoke-8c2bc303/child-diagnostics.log`，以及 `_manager/local/studio-installer-validation/setup001-a/自选位置 with spaces/saber Studio/_internal/espeakng_loader/` 和同安装目录 `_internal/phonemizer/backend/espeak/` 的 native/脚本资源。可使用自己锁定构建环境；如需总控复现，汇报精确命令。不要重复已有功能测试，仅覆盖新路径适配与 native 初始化，真实冻结完整生成由总控验证。不得读取或修改生产词库。
+
+回复 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`，列根因、修改路径、相关测试、是否需重新冻结及限制，完成后停止等待。用户既有项目管理授权允许总控派发及功能主动汇报；若平台不允许发送，写本模块 MANAGER_OUTBOX.md 并停止，不换工具绕过。

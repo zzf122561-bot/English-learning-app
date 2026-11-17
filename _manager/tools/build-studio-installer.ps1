@@ -22,7 +22,7 @@ $output = Join-Path $localRoot "studio-installer-build/$BuildId"
 if (Test-Path -LiteralPath $output) { throw 'Never overwrite an existing installer build' }
 New-Item -ItemType Directory -Path $output | Out-Null
 $compileLog = Join-Path $output 'compiler.log'
-$programRoot = Join-Path $repoRoot '_manager/artifacts/studio/v0.1.0/test.001/SaberStudio'
+$programRoot = $manifest.programRoot
 $script = Join-Path $repoRoot '_manager/installer/SaberStudio.iss'
 $argsList = @('/Q', "/DPayloadRoot=$payload", "/DProgramRoot=$programRoot", "/DOutputRoot=$output", $script)
 & $Compiler @argsList *> $compileLog

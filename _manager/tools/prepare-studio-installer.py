@@ -23,12 +23,16 @@ def sha(path: Path) -> str:
         return hashlib.file_digest(source, 'sha256').hexdigest()
 
 
-def prepare(destination: Path) -> dict:
+def prepare(destination: Path, program: Path, manifest_path: Path, program_commit: str) -> dict:
     if destination.exists():
         raise ValueError('Preserving an existing payload directory; choose a new build ID')
-    manifest = json.loads((ARCHIVE / 'FILE_HASHES.json').read_text(encoding='utf-8-sig'))
-    actual = {p.relative_to(ARCHIVE / 'SaberStudio').as_posix()
-              for p in (ARCHIVE / 'SaberStudio').rglob('*') if p.is_file()}
+    subprocess.check_call(['git', '-C', str(ROOT), 'cat-file', '-e', program_commit + '^{commit}'])
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig'))
+    for entry in manifest:
+        if not (program / entry['path']).resolve().is_relative_to(program):
+            raise ValueError('Invalid program manifest path')
+    actual = {p.relative_to(program).as_posix()
+              for p in program.rglob('*') if p.is_file()}
     expected = {entry['path'] for entry in manifest}
     # A user-created shortcut beside the archived exe is not a release component.
     # Never recursively package unknown additions to an otherwise fixed archive.
@@ -36,13 +40,13 @@ def prepare(destination: Path) -> dict:
     if expected - actual or any('/' in p or not p.lower().endswith('.lnk') for p in extras):
         raise ValueError('Archived program file list differs from its release manifest')
     for entry in manifest:
-        path = ARCHIVE / 'SaberStudio' / entry['path']
+        path = program / entry['path']
         if path.stat().st_size != entry['bytes'] or sha(path) != entry['sha256']:
             raise ValueError(f"Archived program integrity failure: {entry['path']}")
     destination.mkdir(parents=True)
     program_entries = []
     for entry in manifest:
-        path = ARCHIVE / 'SaberStudio' / entry['path']
+        path = program / entry['path']
         parent = str(Path(entry['path']).parent).replace('/', '\\')
         dest = '{app}' if parent == '.' else '{app}\\' + parent
         # ISCC reads only the immutable release manifest's exact files.
@@ -84,8 +88,9 @@ def prepare(destination: Path) -> dict:
     shutil.copytree(ROOT / 'handoff/assets', docs / 'assets')
     receipt = {
         'installerRevision': 'setup.001', 'appVersion': '0.1.0',
-        'programSourceCommit': 'c7dee0bda3ba1a00addfcebabddecea4642687de',
-        'programFileManifestSha256': sha(ARCHIVE / 'FILE_HASHES.json'),
+        'programSourceCommit': program_commit,
+        'programRoot': str(program),
+        'programFileManifestSha256': sha(manifest_path),
         'programFilesVerified': len(manifest),
         'ignoredArchiveShortcuts': sorted(extras),
         'managerSourceCommit': subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip(),
@@ -109,6 +114,10 @@ def prepare(destination: Path) -> dict:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path)
+    parser.add_argument('--program-root', type=Path, default=ARCHIVE / 'SaberStudio')
+    parser.add_argument('--program-manifest', type=Path, default=ARCHIVE / 'FILE_HASHES.json')
+    parser.add_argument('--program-source-commit', default='c7dee0bda3ba1a00addfcebabddecea4642687de')
     args = parser.parse_args()
-    result = prepare(args.destination.resolve())
+    result = prepare(args.destination.resolve(), args.program_root.resolve(),
+                     args.program_manifest.resolve(), args.program_source_commit)
     print(json.dumps(result, ensure_ascii=True))
