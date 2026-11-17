@@ -1,2 +1,5 @@
 # Rendered local manual; its source and builder are versioned.
 *.pdf
+# Personal offline installers include model binaries and a vocabulary snapshot.
+installers/*.exe
+installers/*.sha256
