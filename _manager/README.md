@@ -14,6 +14,7 @@
 ## 文档维护入口
 
 - 根 `AGENTS.md`：角色、通信、核验复用及文档精简规则；`PROJECT.md`：长期目标。
+- 根一级目录 [`handoff/README.md`](../handoff/README.md)：Windows详细PDF教程、可维护正文和英语语境短文生成器的新AI交接入口。
 - `REPORTING_PROTOCOL.md`：派工前回复规则、交接格式和等待流程；功能任务只读其明确授权路径。
 - `THREAD_REGISTRY.md`：对话归属与工作区；`INTEGRATION_STATUS.md`：App 集成状态。
 - 功能目录 `STATUS.md`：模块当前状态与证据入口；功能 `CHANGELOG.md`：版本变化；`README.md`：用途与用法。已有审计/交接文档作为证据引用，不全文复制到上述各文件。
