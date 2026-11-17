@@ -48,6 +48,14 @@ PySide6 四页实际接线：严格 DOCX 导入/预览/搜索/重导出/删除�
 
 继承总控同日诊断消息：其短路径副本只补入上述三个同版包的 53 个 runtime `.py` 后，两段任务均 completed、attempts `[1,1]`，未出现新的生产运行错误；总控修正自身 JSONL 读取后续做完整包导出。这是诊断副本结果，最终干净重建及完整包门禁仍由总控执行，当前不提升正式候选/用户验收级别。本增量为 ready_for_integration，交接后等待。
 
+## 安装位置兼容修复
+
+总控归档的 `c7dee0b` Studio 0.1.0 test.001 作为现行基线。安装到中文及空格目录后，原生 espeak-ng 无法用 Windows 窄字符文件接口读取 phonemizer 传入的 UTF-8 绝对数据路径，回退到 DLL 编译时路径并报 `phontab` 缺失。已确认安装目录中的 DLL、`phontab` 和英文词典与锁定测试环境对应文件字节一致。在隔离进程中复现了相同的 `phontab` 错误，单独含空格的路径可以直接初始化。
+
+`studio/pronunciation.py` 和 `studio/worker.py` 在独立 worker 中处理资源定位。短 ASCII 路径直接使用已安装资源，中文路径通过 Unicode API 访问资源目录并把相对目录名交给 espeak-ng。超长路径使用宽路径 API 读取来源，在 worker 自有 `tmp/saber-espeak` 暂存同版数据，恢复后只回收明确标记的暂存副本。退出时恢复当前目录和相关环境变量。必需发音文件缺失时在原生初始化前报告。较长路径的暂存仍受 worker 临时根可用路径长度约束，原生资源测试覆盖了超过 260 字符的安装路径。
+
+定向测试 **7/7 通过**。仅含空格和中文加空格的两个原生用例沿用 `.local/validation/espeak-install-path-native.xml` 中的结果。三个超长路径用例和非 Studio 暂存目录保护在 `.local/validation/espeak-install-path-staging-ownership.xml` 通过，含临时目录自身含中文和强制退出遗留的暂存副本。缺失 `phontab` 用例见 `.local/validation/espeak-install-path-missing-data.xml`。各原生用例的英文音标一致。总控用包含此修复的新冻结构建验证安装后完整生成及学习包，现有英文路径、导入和 GUI 证据继续沿用。
+
 ## 数据与边界
 
 新增自有 `library.sqlite3` schema 1，显式初始化，已有未知版本拒绝打开；只含文章/任务/音频指针、稳定词 ID 的复习状态与评分日志，没有可分配词号的词库。仅测试数据落本模块 `.local`。外部词库 schema 2 按 capabilities/已授权协议检查，错路径/缺库/版本不符停止读写。外部 Skill/数据库不复制进程序包；固定模型仅由 spec 收集进忽略的构建产物，不复制进跟踪源码。无公共契约变更，无基线行为删改。

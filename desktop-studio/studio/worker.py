@@ -1,6 +1,7 @@
 """Single persistent background process. A crash cannot promote partial audio."""
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 import os
 import socket
@@ -13,6 +14,7 @@ from pathlib import Path
 from .contracts import StudioError, dumps
 from .package import file_sha, wav_frames
 from .processes import ParentWatch, ProcessLock
+from .pronunciation import bundled_espeak
 from .settings import MODEL_HASHES, MODEL_REVISION, validate_generation
 from .storage import Library
 
@@ -49,7 +51,7 @@ def offline(root: Path):
 
 
 class KokoroEngine:
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, resources: ExitStack):
         global _interop_initialized
         validate_generation(config)
         folder = Path(config["modelPath"])
@@ -58,10 +60,7 @@ class KokoroEngine:
         if importlib.metadata.version("kokoro") != "0.9.4":
             raise StudioError("Kokoro 运行库版本不是已固定的 0.9.4")
         import torch
-        import espeakng_loader
-        from phonemizer.backend.espeak.wrapper import EspeakWrapper
-        EspeakWrapper.set_library(espeakng_loader.get_library_path())
-        EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+        resources.enter_context(bundled_espeak())
         from kokoro import KModel, KPipeline
         torch.set_num_threads(config["cpuThreads"])
         if not _interop_initialized:
@@ -118,7 +117,7 @@ def run_worker(root: Path, once=False, parent_pid=None) -> int:
     library = Library(root)
     offline(library.root)
     engine, model_path = None, None
-    with ProcessLock(library.root / "worker.lock"):
+    with ProcessLock(library.root / "worker.lock"), ExitStack() as resources:
         library.recover()
         library.collect_audio()
         parent = ParentWatch(parent_pid)
@@ -139,7 +138,9 @@ def run_worker(root: Path, once=False, parent_pid=None) -> int:
                     if engine is not None:
                         library.recover()
                         return 75
-                    engine = KokoroEngine(task["config"])
+                    with ExitStack() as loading:
+                        engine = KokoroEngine(task["config"], loading)
+                        resources.callback(loading.pop_all().close)
                     model_path = task["config"]["modelPath"]
                 process_one(library, task, engine)
                 print(dumps(dict(event="paragraph_completed", jobId=task["job_id"],
