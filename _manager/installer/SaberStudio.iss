@@ -59,7 +59,7 @@ Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "启动入口："
 
 [Files]
-Source: "{#ProgramRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#include AddBackslash(PayloadRoot) + "program-files.iss"
 Source: "{#PayloadRoot}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PayloadRoot}\saber-installation.json"; DestDir: "{app}"; Flags: ignoreversion
 ; Provision the SAME canonical shared paths. These are not copies inside {app}.

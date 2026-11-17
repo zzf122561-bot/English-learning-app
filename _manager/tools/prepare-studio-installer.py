@@ -29,13 +29,27 @@ def prepare(destination: Path) -> dict:
     manifest = json.loads((ARCHIVE / 'FILE_HASHES.json').read_text(encoding='utf-8-sig'))
     actual = {p.relative_to(ARCHIVE / 'SaberStudio').as_posix()
               for p in (ARCHIVE / 'SaberStudio').rglob('*') if p.is_file()}
-    if actual != {entry['path'] for entry in manifest}:
+    expected = {entry['path'] for entry in manifest}
+    # A user-created shortcut beside the archived exe is not a release component.
+    # Never recursively package unknown additions to an otherwise fixed archive.
+    extras = actual - expected
+    if expected - actual or any('/' in p or not p.lower().endswith('.lnk') for p in extras):
         raise ValueError('Archived program file list differs from its release manifest')
     for entry in manifest:
         path = ARCHIVE / 'SaberStudio' / entry['path']
         if path.stat().st_size != entry['bytes'] or sha(path) != entry['sha256']:
             raise ValueError(f"Archived program integrity failure: {entry['path']}")
     destination.mkdir(parents=True)
+    program_entries = []
+    for entry in manifest:
+        path = ARCHIVE / 'SaberStudio' / entry['path']
+        parent = str(Path(entry['path']).parent).replace('/', '\\')
+        dest = '{app}' if parent == '.' else '{app}\\' + parent
+        # ISCC reads only the immutable release manifest's exact files.
+        program_entries.append('Source: "' + str(path).replace('"', '""') +
+                               '"; DestDir: "' + dest.replace('"', '""') +
+                               '"; Flags: ignoreversion')
+    (destination / 'program-files.iss').write_text('\n'.join(program_entries) + '\n', encoding='utf-8-sig')
     (destination / 'skill').mkdir()
     source_hashes = {}
     for name in SKILL_FILES:
@@ -73,6 +87,7 @@ def prepare(destination: Path) -> dict:
         'programSourceCommit': 'c7dee0bda3ba1a00addfcebabddecea4642687de',
         'programFileManifestSha256': sha(ARCHIVE / 'FILE_HASHES.json'),
         'programFilesVerified': len(manifest),
+        'ignoredArchiveShortcuts': sorted(extras),
         'managerSourceCommit': subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip(),
         'preparedUtc': datetime.now(timezone.utc).isoformat(),
         'sharedSkillFiles': source_hashes, 'seedSha256': sha(seed), 'seedCounts': counts,
