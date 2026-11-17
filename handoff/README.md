@@ -16,6 +16,8 @@
 
 安装器采用 [Inno Setup](https://jrsoftware.org/inno-setup)，依据官方的[安装目录页](https://jrsoftware.org/ishelp/topic_setup_disabledirpage.htm)和[文件保留规则](https://jrsoftware.org/ishelp/topic_filessection.htm)配置。构建、安装和卸载验证以总控发布记录 `_manager/releases/studio/v0.1.0/setup.001/RELEASE.md` 为准。
 
+本私人安装包未配置 Windows 代码签名证书；发布记录与旁边的 SHA-256 文件用于核对本机交付文件身份。它不是自动更新器，安装后的后续更新仍由总控制作新包。
+
 ## 教程与AI交接
 
 - **用户详细教程**：[saber-Studio-Windows-使用教程.pdf](saber-Studio-Windows-使用教程.pdf)。18页，带可点击目录和界面示例。先看“十分钟走通第一篇”，再按需要查阅生词本、记忆卡、任务恢复与备份章节。
