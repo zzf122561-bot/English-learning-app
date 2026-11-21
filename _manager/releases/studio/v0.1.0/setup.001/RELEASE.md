@@ -1,6 +1,6 @@
 # saber Studio 0.1.0 / setup.001
 
-状态：安装器验证中，尚未发布最终 EXE。用户要求把 Windows 所需组件打成离线 EXE，安装向导可选择程序目录，并写入 handoff。包装与必要路径兼容修复不扩展手机功能或重跑已验收业务；GitHub 本轮未授权。
+2026-11-21 已交付 Windows x64 离线安装包。安装向导可自选程序目录，实际安装后的程序已完成短文导入、离线生成、完整学习包导出和校验。用户入口在[项目 handoff](../../../../../handoff/README.md)。
 
 ## 包含与数据边界
 
@@ -21,8 +21,27 @@ Windows x64，含 Python/PySide6、固定 Kokoro/Heart、依赖与许可、18页
 - 同安装器源码的小型隔离 fixture 验证通过：首次恢复词库/Skill；在隔离库添加新记录、修改隔离脚本后重装，两者字节不变；卸载仍保留；测试卸载登记已移除；生产共享文件哈希未变化。唯一收据 `_manager/local/studio-installer-validation/shared-001/RESULT.json`。fixture 采用独立 SharedRoot/AppId，没有写生产词库。
 - 2026-11-21 的 `setup001-b` 从 `cd3a974` 打包 `test.002`，在中文及空格目录实际安装。8,267 个程序文件全部匹配，三份随附教程/交接文档与 handoff 哈希一致。真实 Kokoro worker 的首段记录“缺少 espeak-ng 生僻词发音回退”，第二段待处理，完整包导出正确拒绝。该尝试未交付。证据在 `_manager/local/studio-installer-validation/setup001-b/RESULT.json`、同目录 `INSTALLED-DOCS.json` 和 `desktop-studio/.local/frozen-smoke-a40f6ccc/child-diagnostics.log`。增量修复简报见 desktop-studio/MANAGER_LINK.md 的 2026-11-21 小节。
 
-## 最终交付待完成
+## 中文安装目录的修复与验证
 
 电脑端在旧初始化顺序下复现了英文发音回退被判为不支持。Misaki 导入时覆盖原生路径，Kokoro 捕获了原始错误。修复 `f127536` 已合入干净提交 `86280eb`。三项受影响的中文路径用例通过，实际英文生僻词触发回退并生成 3.700 秒有效 WAV。开发侧证据见 [Studio 状态记录](../../../../../desktop-studio/STATUS.md)。
 
-新冻结程序在含中文及空格的真实目录中独立启动，完成 DOCX 导入、两段离线生成、学习包导出和再次校验，音频共 7.975 秒。运行时未使用开发 Python。证据为 `desktop-studio/.local/frozen-runtime-setup001-kokoro-prepack/RESULT.json`。先前失败的测试安装已卸载，卸载登记已移除，共享词库与受检脚本保持一致。下一步验证由该程序打成的完整 EXE。
+新冻结程序在含中文及空格的目录中独立启动，完成 DOCX 导入、两段离线生成、学习包导出和再次校验，音频共 7.975 秒。子进程的 PATH 只含 Windows System32。证据为 `desktop-studio/.local/frozen-runtime-setup001-kokoro-prepack/RESULT.json`。先前失败的测试安装已卸载，卸载登记已移除，共享词库与受检脚本保持一致。
+
+## 交付文件
+
+| 项目 | 最终交付 |
+|---|---|
+| 文件 | [SaberStudio-0.1.0-Setup.001-x64.exe](../../../../../handoff/installers/SaberStudio-0.1.0-Setup.001-x64.exe) |
+| 大小 | 548,316,401 字节 |
+| SHA-256 | `593bced4dd1a241b3df6464db030af58ecdd5218abe0694b3290c44aa03183aa` · [校验文件](../../../../../handoff/installers/SaberStudio-0.1.0-Setup.001-x64.exe.sha256) |
+| 程序归档 | [test.003 文件身份](../test.003/ARTIFACT.json)，来源 `86280eb5c08afbedef970ec008db172547aad13b` |
+| 安装包构建 | 本地干净提交 `81f920acde6ec701bf9c2e2d1fb4fb4c9011983b`，收据 `_manager/local/studio-installer-build/setup001-c/BUILD.json` |
+| Windows 签名 | `NotSigned`，本次个人交付未配置产品代码签名证书 |
+
+最终试装使用上述同一 EXE，安装到了含中文和空格的自选目录。8,267 个程序文件、三份教程与交接文件及五张配图逐项校验一致。安装后的程序在隔离词库中读写成功，导入两段 DOCX，打开桌面界面并完成离线生成、整包导出与校验。直接读取包中 WAV 得到 87,600 和 103,800 帧，两段均含非零采样，合计 7.975 秒，24 kHz、单声道、PCM16。
+
+卸载了该测试副本，测试登记已移除，生产共享词库与受检 Skill 文件的哈希在安装、运行和卸载前后相同。完整流程见 `_manager/local/studio-installer-validation/setup001-c/RESULT.json`，实际学习包音频见同目录 `INSTALLED-AUDIO.json`。正式交付路径的文件重新核对了大小和 SHA-256，与试装文件完全一致。
+
+最终包内六个 Skill 文件及 1,412 词快照的哈希与已验证样本相同，安装器的向导与共享文件规则也相同，沿用上文的目录选择、首次恢复和重装保护结果。测试覆盖本机 Windows 安装与程序运行；原版本四个主页面的用户反馈和长文测试仍见 [test.001 记录](../test.001/RELEASE.md)。本安装包的终端用户验收另记。
+
+完成替换与最终文件核对后，已移除两个未交付的失败试制 EXE（setup001-a 与 setup001-b），共 1,096,658,728 字节。两次的构建收据、哈希、失败原因与卸载结果继续保留。

@@ -1,10 +1,10 @@
 # saber 使用与交接入口
 
-更新：2026-11-17。适用于 Windows saber Studio 0.1.0 与 Android saber 2.0.0。
+更新于 2026-11-21。适用于 Windows saber Studio 0.1.0 与 Android saber 2.0.0。
 
 ## Windows EXE 安装包
 
-入口：[SaberStudio-0.1.0-Setup.001-x64.exe](installers/SaberStudio-0.1.0-Setup.001-x64.exe)。安装向导显示“选择目标位置”，可以用“浏览”选择程序安装文件夹；默认 `%LOCALAPPDATA%\Programs\saber Studio`。下一步确认后安装，可创建桌面快捷方式。安装后的程序文件夹内 `docs` 也有教程和AI交接说明。
+双击 [Windows x64 离线安装包](installers/SaberStudio-0.1.0-Setup.001-x64.exe) 开始安装。文件约 523 MiB，附 [SHA-256 校验文件](installers/SaberStudio-0.1.0-Setup.001-x64.exe.sha256)。在“选择目标位置”点击“浏览”可选程序文件夹，也可沿用默认位置 `%LOCALAPPDATA%\Programs\saber Studio`。完成后从开始菜单或桌面快捷方式启动。程序文件夹内的 `docs` 也有教程和 AI 交接说明。
 
 包内包含现有0.1.0完整程序、Python/PySide6运行依赖、Kokoro模型与Heart音色、许可说明、教程，以及外部共享Skill的首次部署文件和制作当天的词库一致性快照。安装时无需下载模型或安装Python。它是含个人词库的本机交付件，不公开上传。
 
@@ -14,7 +14,7 @@
 
 卸载可从Windows“已安装的应用”进入，删除程序与快捷方式；保留 `%LOCALAPPDATA%\saber\Studio` 工作数据，以及 `D:\CodexData` 共享资源。重新安装沿用它们。换电脑使用安装包内快照前，要另行备份并迁移这之后新增的词库记录和Studio数据；安装包不是自动同步。
 
-安装器采用 [Inno Setup](https://jrsoftware.org/inno-setup)，依据官方的[安装目录页](https://jrsoftware.org/ishelp/topic_setup_disabledirpage.htm)和[文件保留规则](https://jrsoftware.org/ishelp/topic_filessection.htm)配置。构建、安装和卸载验证以总控发布记录 `_manager/releases/studio/v0.1.0/setup.001/RELEASE.md` 为准。
+本机已从带中文和空格的目录启动安装后的程序，实际生成两段音频、导出学习包并验证卸载保留词库。[安装包发布记录](../_manager/releases/studio/v0.1.0/setup.001/RELEASE.md)
 
 本私人安装包未配置 Windows 代码签名证书；发布记录与旁边的 SHA-256 文件用于核对本机交付文件身份。它不是自动更新器，安装后的后续更新仍由总控制作新包。
 

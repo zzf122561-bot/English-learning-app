@@ -6,7 +6,7 @@
 
 | 对话标题 | 任务 ID | 用户指定类型 | 管理状态 | 目标目录 | 工作区/分支 | 最近汇报 |
 |---|---|---|---|---|---|---|
-| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0安装位置修复已集成，功能对话待命 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio` | 2026-11-18：路径修复 489cc01 已合入 5f8ba2e，7 项定向验证，安装交付见 setup.001 发布记录 |
+| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0 中文目录下的离线发音修复已集成，功能对话待命 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio` | 2026-11-21，开发验证已交接。修复 `f127536` 合入 `86280eb`，安装交付见 [setup.001](releases/studio/v0.1.0/setup.001/RELEASE.md) |
 | 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0随手机2.0.0正式交付，停止等待新需求 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media` | 2026-11-08：d1ca2d0/6a07c67；模块证据沿用，用户手机总体验收见2.0.0 ACCEPTANCE |
 | 总纲 | `01a024cb-1fba-7b23-a357-67eb2ad592b4` | `manager` | 总控 | 项目根目录与 `_manager` | `master` | 2026-11-08 |
 | 功能1 | 当前：`01a02f8c-2b77-7360-9d8f-56d7faa11773`；交接前：`01a024d0-fa64-7382-96e0-920fec364fc5` | `app-feature` | v0.8.0随手机2.0.0正式交付，停止等待新需求 | `feature-01-word-memory` | `C:\Users\zzf86\.codex\worktrees\d2f2\Codex_EnglishApp` / `codex/1` | 2026-11-08：49970c3及333f767；模块证据沿用，用户手机总体验收见2.0.0 ACCEPTANCE |
