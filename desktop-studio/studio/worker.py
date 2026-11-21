@@ -62,13 +62,20 @@ class KokoroEngine:
         import torch
         resources.enter_context(bundled_espeak())
         from kokoro import KModel, KPipeline
+        from loguru import logger
         torch.set_num_threads(config["cpuThreads"])
         if not _interop_initialized:
             torch.set_num_interop_threads(1)
             _interop_initialized = True
         model = KModel(repo_id="hexgrad/Kokoro-82M", config=str(folder / "config.json"),
                        model=str(folder / "model.pth")).to("cpu").eval()
-        self.pipeline = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M", model=model, device="cpu")
+        # Kokoro disables its logger and catches fallback construction errors.
+        # Preserve its original diagnostic on stderr during startup.
+        logger.enable("kokoro.pipeline")
+        try:
+            self.pipeline = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M", model=model, device="cpu")
+        finally:
+            logger.disable("kokoro.pipeline")
         if self.pipeline.g2p.fallback is None:
             raise StudioError("缺少 espeak-ng 生僻词发音回退；拒绝静默漏词")
         self.voice = torch.load(folder / "af_heart.pt", map_location="cpu", weights_only=True)

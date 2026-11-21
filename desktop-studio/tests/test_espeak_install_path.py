@@ -21,11 +21,18 @@ from phonemizer.backend import EspeakBackend
 from studio.pronunciation import bundled_espeak
 
 espeakng_loader.get_library_path = lambda: sys.argv[1]
+original_get_data_path = espeakng_loader.get_data_path
 tempfile.tempdir = sys.argv[2]
 expected_cwd = Path.cwd()
 os.environ['ESPEAK_DATA_PATH'] = 'unused native override'
 os.environ['PHONEMIZER_ESPEAK_DATA_PATH'] = 'unused wrapper override'
 with bundled_espeak():
+    from misaki.espeak import EspeakFallback
+    assert espeakng_loader.get_data_path is original_get_data_path
+    fallback = EspeakFallback(british=False)
+    fallback_ipa, = fallback.backend.phonemize(['Quetzalcoatlus, giant!'])
+    assert ',' in fallback_ipa and '!' in fallback_ipa
+    assert 'ˈ' in fallback_ipa and '^' in fallback_ipa
     backend = EspeakBackend('en-us')
     # A second call also exercises a retained backend after initialization.
     backend.phonemize(['A quokka.'])
@@ -39,7 +46,7 @@ assert Path.cwd() == expected_cwd
 assert os.environ['ESPEAK_DATA_PATH'] == 'unused native override'
 assert os.environ['PHONEMIZER_ESPEAK_DATA_PATH'] == 'unused wrapper override'
 assert not staged or not data.parent.exists(), data
-print(json.dumps(dict(ipa=ipa, native=native, staged=staged), ensure_ascii=False))
+print(json.dumps(dict(ipa=ipa, fallback_ipa=fallback_ipa, native=native, staged=staged), ensure_ascii=False))
 """
 
 

@@ -1,5 +1,6 @@
 """Pick a filesystem path the bundled espeak-ng can actually read on Windows."""
 from contextlib import ExitStack, contextmanager
+from importlib import import_module
 import os
 from pathlib import Path
 import shutil
@@ -103,6 +104,7 @@ def bundled_espeak():
 
     library = Path(espeakng_loader.get_library_path())
     if sys.platform != "win32":
+        import_module("misaki.espeak")
         EspeakWrapper.set_library(str(library))
         EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
         yield
@@ -127,6 +129,15 @@ def bundled_espeak():
     with ExitStack() as resources:
         if not _fits_native_data_path(usable):
             usable = resources.enter_context(_stage_native_data(data))
+
+        # Misaki resets both wrapper paths on its first import. Finish that import
+        # before configuring the native path. Its own lookup cannot open long paths.
+        original_get_data_path = espeakng_loader.get_data_path
+        try:
+            espeakng_loader.get_data_path = lambda: str(usable)
+            import_module("misaki.espeak")
+        finally:
+            espeakng_loader.get_data_path = original_get_data_path
 
         EspeakWrapper.set_library(str(library))
         if str(usable).isascii():
