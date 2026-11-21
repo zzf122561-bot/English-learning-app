@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "candidate": "test.003",
+  "sourceCommit": "86280eb5c08afbedef970ec008db172547aad13b",
+  "platform": "windows-x64",
+  "archivedUtc": "2026-11-21T03:18:00.065489+00:00",
+  "directoryName": "SaberStudio",
+  "label": "saber-Studio-v0.1.0-test.003-86280eb-windows-x64",
+  "files": 8267,
+  "sizeBytes": 1257256745,
+  "entrypoint": "D:\\Codex_Project\\Codex_EnglishApp\\_manager\\artifacts\\studio\\v0.1.0\\test.003\\SaberStudio\\SaberStudio.exe",
+  "exeSha256": "1be4919b9283f4348769c67b0f35048a84e4acaebce2c11d9af3d90bdd2a7334",
+  "fileManifestSha256": "3e02b7f1bebe5654a02ab1f1b26903848d2d8a253caafcc5b31804a77de1aecf",
+  "modelRevision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+  "modelHashes": {
+    "config.json": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+    "model.pth": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+    "af_heart.pt": "0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff"
+  },
+  "pythonBundled": true,
+  "vocabularyBundled": false,
+  "status": "candidate; see RELEASE.md for runtime, long-document and user evidence"
+}
