@@ -58,6 +58,14 @@ PySide6 四页实际接线：严格 DOCX 导入/预览/搜索/重导出/删除�
 
 定向测试 **7/7 通过**。仅含空格和中文加空格的两个原生用例沿用 `.local/validation/espeak-install-path-native.xml` 中的结果。三个超长路径用例和非 Studio 暂存目录保护在 `.local/validation/espeak-install-path-staging-ownership.xml` 通过，含临时目录自身含中文和强制退出遗留的暂存副本。缺失 `phontab` 用例见 `.local/validation/espeak-install-path-missing-data.xml`。各原生用例的英文音标一致。总控用包含此修复的新冻结构建验证安装后完整生成及学习包，现有英文路径、导入和 GUI 证据继续沿用。
 
+### 2026-11-21 Kokoro 英文回退初始化
+
+用 setup001-b 中文安装目录中的发音资源复现了 `RuntimeError: language "en-us" is not supported by the espeak backend`。Kokoro 首次导入 Misaki 时，Misaki 把已适配的 DLL 和数据目录重设为安装目录的绝对路径，导致英文语音枚举失败。KPipeline 捕获这个异常后把回退设为 `None`。旧顺序的路径和 traceback 见 `.local/misaki-old-order-probe.log`。
+
+Studio 现在先完成 Misaki 导入，再设置自己的原生发音路径。导入期间使用经过验证的目录，处理 Misaki 默认查找不支持的超长路径。KPipeline 初始化时启用该模块的异常日志，供 worker 在回退构造失败时记录具体原因。
+
+三个中文路径定向用例通过，覆盖 `en-us` 的标点保留、重音和 `^` 连音标记，证据见 `.local/validation/misaki-fallback-path.xml`。离线开发进程用 setup001-b 的模型及发音资源运行生产 `KokoroEngine`，观察到 Misaki 在合成时把 `Hatzegopteryx` 交给 espeak-ng 并取得音标。WAV 经生产校验器和独立 PCM 读取通过，单声道 24 kHz、16 bit、88,800 帧、3.700 秒，峰值 11,110。探针与结果在 `.local/probe_kokoro_english_fallback.py` 和 `.local/kokoro-english-fallback-check/RESULT.json`。总控接续重新冻结和安装后的完整学习包验证。
+
 ## 数据与边界
 
 新增自有 `library.sqlite3` schema 1，显式初始化，已有未知版本拒绝打开；只含文章/任务/音频指针、稳定词 ID 的复习状态与评分日志，没有可分配词号的词库。仅测试数据落本模块 `.local`。外部词库 schema 2 按 capabilities/已授权协议检查，错路径/缺库/版本不符停止读写。外部 Skill/数据库不复制进程序包；固定模型仅由 spec 收集进忽略的构建产物，不复制进跟踪源码。无公共契约变更，无基线行为删改。
