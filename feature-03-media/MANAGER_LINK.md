@@ -1,6 +1,6 @@
 # 纯媒体 0.1.0 开发简报
 
-唯一回复对象 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`。用户已批准本任务与主动回复，模型 GPT-6.1 Sol / Max。完成/阻塞一次完整报告，含路径、证据、接口/数据库、风险、未覆盖、需总控动作，然后等待；发送被平台拒绝写 MANAGER_OUTBOX，不绕过。
+唯一回复对象 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`。用户已批准本任务与主动回复，模型和推理强度遵循根 AGENTS.md。完成/阻塞一次完整报告，含路径、证据、接口/数据库、风险、未覆盖、需总控动作，然后等待；发送被平台拒绝写 MANAGER_OUTBOX，不绕过。
 
 可改仅自己 worktree 的 feature-03-media。只读根 AGENTS.md/PROJECT.md、公共 study-contracts 整目录、`_manager/DUAL_END_PLAN.md`、`_manager/REPORTING_PROTOCOL.md`、`D:/Codex_Project/Codex_EnglishApp/_manager/tools/gradle-hosts.txt`（仅构建hosts）。允许使用 D:/CodexData/android-toolchain 的 JDK17/SDK36/Gradle9.5；进程级 JAVA_TOOL_OPTIONS=-Djdk.net.hosts.file=上述文件，模块测试带 --configure-on-demand --no-daemon --no-configuration-cache --max-workers=2；不得读签名/local.properties 密钥配置。工具级审批照常遵守。
 

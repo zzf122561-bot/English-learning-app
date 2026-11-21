@@ -9,7 +9,9 @@
 - 2026-10-14限定例外：用户明确批准总控协调“英语语境短文生成器”的共享Skill/词库迁移及App格式契约；仅本次授权路径可以读取/维护并交接，类型仍为skill，源码/词库/产物仍不进入App或本Git。范围见其HANDOFF与总控V1_3_0_PLAN.md，不构成对其他Skill的管理权。
 - `pending-user-classification`：新对话的默认状态。只有用户可以改变类型；总控不得自行判断。
 
-2026-11-07 当前架构授权：用户批准 saber 双端重构，新增“电脑端：短文与语音工作台”和“手机端：学习包与播放器”为 `app-feature`，两者使用 GPT-6.1 Sol / Max。电脑端维护 Python/PySide6 模块，Android 功能继续使用 Library。总控协调既有 Skill 的唯一词库受控接口，仅开放简报所列路径；Skill 不进入 Git/APK。当前实施唯一正文为 `_manager/DUAL_END_PLAN.md`。已退出的手机 Qwen 生成路线只用于必要交接；旧测试包/工作区/对话的最终清理须在新双端候选用户验收后执行。
+2026-11-07 当前架构授权：用户批准 saber 双端重构，新增“电脑端：短文与语音工作台”和“手机端：学习包与播放器”为 `app-feature`。电脑端维护 Python/PySide6 模块，Android 功能继续使用 Library。总控协调既有 Skill 的唯一词库受控接口，仅开放简报所列路径；Skill 不进入 Git/APK。当前实施唯一正文为 `_manager/DUAL_END_PLAN.md`。已退出的手机 Qwen 生成路线只用于必要交接；旧测试包/工作区/对话的最终清理须在新双端候选用户验收后执行。
+
+自 2026-11-21 起，总控为本项目在管的 `app-feature` 和 `github-sync` 统一指定 **GPT-6.2 Sol，High 推理**。创建或续派时显式传入 `model=gpt-6.2-sol`、`thinking=high`。本次配置交接只接续已经授权的任务。工作已交付的对话保持待命，配置异常按原通道报告总控 `01a024cb-1fba-7b23-a357-67eb2ad592b4`，无需专门回执。独立 Skill 由用户管理，已退役任务维持退出状态。
 
 类型与任务 ID 以 `_manager/THREAD_REGISTRY.md` 为准。
 

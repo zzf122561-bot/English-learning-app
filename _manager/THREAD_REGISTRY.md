@@ -2,10 +2,12 @@
 
 只有用户可以确定或改变对话类型。未列出的新对话一律视为 `pending-user-classification`，总控不得读取其内容或自行归类。
 
+在管的四个功能对话与 GitHub 同步对话均按根 `AGENTS.md` 的 2026-11-21 条款派发模型和推理强度。
+
 | 对话标题 | 任务 ID | 用户指定类型 | 管理状态 | 目标目录 | 工作区/分支 | 最近汇报 |
 |---|---|---|---|---|---|---|
-| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0候选已归档，功能对话停止等待 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio`；GPT-6.1 Sol / Max | 2026-11-08：c7dee0b；冻结生成、118段恢复/互通和四页用户确认；后续手机确认独立记录，Studio验收范围不扩大 |
-| 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0随手机2.0.0正式交付，停止等待新需求 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media`；GPT-6.1 Sol / Max | 2026-11-08：d1ca2d0/6a07c67；模块证据沿用，用户手机总体验收见2.0.0 ACCEPTANCE |
+| 电脑端：短文与语音工作台 | `01a1b6b8-de2d-7290-ba9f-8b3d84db1c71` | `app-feature`（用户批准双端计划） | 0.1.0安装位置修复已集成，功能对话待命 | `desktop-studio` | `C:\Users\zzf86\.codex\worktrees\6bc7\Codex_EnglishApp` / `codex/desktop-studio` | 2026-11-18：路径修复 489cc01 已合入 5f8ba2e，7 项定向验证，安装交付见 setup.001 发布记录 |
+| 手机端：学习包与播放器 | `01a1b6b8-f6ae-7680-bb94-40edda9df294` | `app-feature`（用户批准双端计划） | 0.1.0随手机2.0.0正式交付，停止等待新需求 | `feature-03-media` | `C:\Users\zzf86\.codex\worktrees\adb4\Codex_EnglishApp` / `codex/feature-03-media` | 2026-11-08：d1ca2d0/6a07c67；模块证据沿用，用户手机总体验收见2.0.0 ACCEPTANCE |
 | 总纲 | `01a024cb-1fba-7b23-a357-67eb2ad592b4` | `manager` | 总控 | 项目根目录与 `_manager` | `master` | 2026-11-08 |
 | 功能1 | 当前：`01a02f8c-2b77-7360-9d8f-56d7faa11773`；交接前：`01a024d0-fa64-7382-96e0-920fec364fc5` | `app-feature` | v0.8.0随手机2.0.0正式交付，停止等待新需求 | `feature-01-word-memory` | `C:\Users\zzf86\.codex\worktrees\d2f2\Codex_EnglishApp` / `codex/1` | 2026-11-08：49970c3及333f767；模块证据沿用，用户手机总体验收见2.0.0 ACCEPTANCE |
 | 功能2：词典 | `01a02fd4-7dcb-7882-aad0-0ed84ad3254c` | `app-feature`（用户于 2026-08-24 明确指定） | v0.3.0随手机2.0.0正式交付，停止等待新需求 | `feature-02-dictionary` | `C:\Users\zzf86\.codex\worktrees\b83b\Codex_EnglishApp` / `codex/feature-02-dictionary` | 2026-11-08：6402e84/bb21814；模块证据沿用，用户手机总体验收见2.0.0 ACCEPTANCE |
@@ -14,6 +16,8 @@
 | 本地模型验证：Qwen语音 | `01a0fd10-c97b-7110-abab-9a56c6f3794b` | `app-feature`（2026-10-03用户追加批准正式语音内嵌，保留独立测试App） | 已退出开发；替代手机版验收门槛已解除，工作树/对话最后退役尚未执行 | `experiments/tts-device-probe`（历史，根工作区已移除） | `C:\Users\zzf86\.codex\worktrees\5551\Codex_EnglishApp` / `codex/model-probe`；GPT-6-astra / xhigh | 2026-11-07：b01f3f1/4344e08；历史第15节收据保留，不提高旧Qwen验收 |
 
 ## 交接审计
+
+- 2026-11-21 用户指定统一模型。总控通过客户端向表中四个在管功能对话及 GitHub 同步对话逐一以 `gpt-6.2-sol / high` 续派，五次调用均返回相应任务 ID。后续派工参数以根 `AGENTS.md` 为准。
 
 - 2026-11-07 双端：新两功能类型由用户明确批准，模型按用户最新指定 GPT-6.1 Sol / Max。先写模块 MANAGER_LINK、DUAL_END_PLAN 和 study-contracts，再建独立对话；工具默认从旧远端main建立detached树，总控确认无修改后建codex分支切到0917d1f并续派，未由功能对话Git。功能1干净分支已快进同一初始化点，按 DUAL_END_BRIEFING 开发0.8.0；Skill按Git外STUDIO_API_BRIEFING扩展唯一词库接口。旧Qwen对话停止新开发，待播放器交接/新候选验收后具名删除；词典和GitHub同步本轮无新派工。上表原版本记录仍是历史交付，不是新双端完成状态。
 
