@@ -67,3 +67,9 @@ Kokoro 按原试听路径/依赖锁使用本地 config/weight/voice，核对已�
 仍在登记 worktree `C:/Users/zzf86/.codex/worktrees/6bc7/Codex_EnglishApp` 的 desktop-studio 内实现/测试，不 Git、不正式打包。可只读根仓库本 MANAGER_LINK.md（本段优先于工作树旧简报）、`desktop-studio/studio/worker.py`、`desktop-studio/SaberStudio.spec`、`desktop-studio/tools/verify_frozen.py`、`desktop-studio/.local/frozen-smoke-8c2bc303/child-diagnostics.log`，以及 `_manager/local/studio-installer-validation/setup001-a/自选位置 with spaces/saber Studio/_internal/espeakng_loader/` 和同安装目录 `_internal/phonemizer/backend/espeak/` 的 native/脚本资源。可使用自己锁定构建环境；如需总控复现，汇报精确命令。不要重复已有功能测试，仅覆盖新路径适配与 native 初始化，真实冻结完整生成由总控验证。不得读取或修改生产词库。
 
 回复 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`，列根因、修改路径、相关测试、是否需重新冻结及限制，完成后停止等待。用户既有项目管理授权允许总控派发及功能主动汇报；若平台不允许发送，写本模块 MANAGER_OUTBOX.md 并停止，不换工具绕过。
+
+### 2026-11-21 冻结安装后的 Kokoro 英文回退初始化
+
+`489cc01` 的 7 项组件测试通过，新冻结从 `5f8ba2e` 构建。总控把 setup001-b 实际安装至中文目录，8,267 项程序文件均匹配。安装程序的 Skill、DOCX、GUI 存活通过，worker 回合结束后导出失败。仅隔离测试库的首段错误为“缺少 espeak-ng 生僻词发音回退”，次段仍 pending。已确认锁定的 `misaki/espeak.py` 在模块导入时会重新设置 DLL 和数据路径，`kokoro/pipeline.py` 会捕获真实构造异常并把 fallback 设为 None。请定位真实异常，验证导入顺序和英文 fallback 的完整参数（含标点、重音和 tie）。不得靠跳过生僻词或忽略失败来交付。
+
+开发范围为自己登记 worktree 的 `desktop-studio`；模型 `gpt-6.2-sol`、推理 `high`。新增只读授权为主仓库 `_manager/local/studio-installer-validation/setup001-b/installed-runtime.log`、`desktop-studio/.local/frozen-smoke-a40f6ccc/child-diagnostics.log`，以及该次测试安装的 `自选位置 with spaces/saber Studio/_internal/` 内 `misaki`、`kokoro`、`espeakng_loader`、`phonemizer` 四个依赖和已登记的 `models/kokoro`。可在自己 .local 内复制必要测试资源。用锁定环境、实际 Kokoro/Misaki 生产入口和中文资源路径做真实短句合成，确认包含生僻词且输出有效 PCM，并检查适配后的路径仍通过实际构造。若根因只与冻结环境有关，给总控精确的诊断或采集方式。既有已通过的 7 项只补受影响差异；正式冻结/签名/安装归总控。交接代码范围、真实异常、定向验证和限制至总控 `01a024cb-1fba-7b23-a357-67eb2ad592b4` 后待命。
