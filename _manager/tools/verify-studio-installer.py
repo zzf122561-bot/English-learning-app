@@ -76,7 +76,7 @@ def main():
     phase = p.add_mutually_exclusive_group()
     phase.add_argument('--shared-only', action='store_true', help='Test only shared bootstrap/preservation with the isolated fixture installer')
     phase.add_argument('--program-only', action='store_true', help='Test the full installed program; reuse separately recorded shared-fixture evidence')
-    p.add_argument('--program-manifest', type=Path, default=ROOT / '_manager/artifacts/studio/v0.1.0/test.001/FILE_HASHES.json')
+    p.add_argument('--program-manifest', type=Path)
     args = p.parse_args()
     test_root = args.root.resolve()
     allowed = (ROOT / '_manager/local').resolve()
@@ -102,14 +102,29 @@ def main():
     checkpoint()
     try:
         if not args.shared_only:
+            receipt = json.loads((args.payload / 'saber-installation.json').read_text(encoding='utf-8'))
+            manifest_path = args.program_manifest or (Path(receipt['programRoot']).parent / 'FILE_HASHES.json')
+            if sha(manifest_path) != receipt['programFileManifestSha256']:
+                raise ValueError('The program manifest must match the installer preparation receipt')
             install(args.installer.resolve(), program, test_root / 'full-install.log')
-            manifest = json.loads(args.program_manifest.read_text(encoding='utf-8-sig'))
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig'))
             for entry in manifest:
                 target = program / entry['path']
                 if not target.is_file() or target.stat().st_size != entry['bytes'] or sha(target) != entry['sha256']:
                     raise RuntimeError('Installed program differs from archive: ' + entry['path'])
             result['installedFilesMatched'] = len(manifest)
-            result['guideInstalled'] = (program / 'docs/saber-Studio-Windows-使用教程.pdf').is_file()
+            installed_docs = {}
+            for source in sorted((args.payload / 'docs').rglob('*')):
+                if source.is_file():
+                    relative = source.relative_to(args.payload / 'docs')
+                    digest = sha(program / 'docs' / relative)
+                    if digest != sha(source):
+                        raise RuntimeError(f'Installed documentation differs: {relative}')
+                    installed_docs[relative.as_posix()] = digest
+            result['installedDocumentation'] = installed_docs
+            result['guideInstalled'] = 'saber-Studio-Windows-使用教程.pdf' in installed_docs
+            if not result['guideInstalled']:
+                raise RuntimeError('The PDF tutorial is missing from the installer payload')
             checkpoint()
             # Existing gate exercises the NEW installed path with no developer Python
             # on child PATH: shared API, GUI liveness, real generation, and package.

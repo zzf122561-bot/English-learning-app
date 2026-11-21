@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ARCHIVE = ROOT / '_manager/artifacts/studio/v0.1.0/test.001'
+ARCHIVE = ROOT / '_manager/artifacts/studio/v0.1.0/test.003'
+RELEASE = ROOT / '_manager/releases/studio/v0.1.0' / ARCHIVE.name / 'ARTIFACT.json'
 SKILL = Path('D:/CodexData/skills/english-vocabulary-story')
 DATABASE = Path('D:/CodexData/skills-data/english-vocabulary-story/vocabulary.sqlite3')
 SKILL_FILES = ('SKILL.md', 'agents/openai.yaml', 'scripts/vocab_story.py',
@@ -24,6 +25,9 @@ def sha(path: Path) -> str:
 
 
 def prepare(destination: Path, program: Path, manifest_path: Path, program_commit: str) -> dict:
+    private_root = (ROOT / '_manager/local').resolve()
+    if destination == private_root or not destination.is_relative_to(private_root):
+        raise ValueError('Prepare private installer inputs in a new directory below _manager/local')
     if destination.exists():
         raise ValueError('Preserving an existing payload directory; choose a new build ID')
     subprocess.check_call(['git', '-C', str(ROOT), 'cat-file', '-e', program_commit + '^{commit}'])
@@ -116,8 +120,13 @@ if __name__ == '__main__':
     parser.add_argument('destination', type=Path)
     parser.add_argument('--program-root', type=Path, default=ARCHIVE / 'SaberStudio')
     parser.add_argument('--program-manifest', type=Path, default=ARCHIVE / 'FILE_HASHES.json')
-    parser.add_argument('--program-source-commit', default='c7dee0bda3ba1a00addfcebabddecea4642687de')
+    parser.add_argument('--program-source-commit')
     args = parser.parse_args()
+    if args.program_source_commit is None:
+        if (args.program_root.resolve() != (ARCHIVE / 'SaberStudio').resolve() or
+                args.program_manifest.resolve() != (ARCHIVE / 'FILE_HASHES.json').resolve()):
+            parser.error('--program-source-commit is required with a custom program archive')
+        args.program_source_commit = json.loads(RELEASE.read_text(encoding='utf-8-sig'))['sourceCommit']
     result = prepare(args.destination.resolve(), args.program_root.resolve(),
                      args.program_manifest.resolve(), args.program_source_commit)
     print(json.dumps(result, ensure_ascii=True))
