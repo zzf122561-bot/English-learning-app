@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.xuesui.englishapp.cards.ArticleCardDao
 
 @Database(
     entities = [NotebookEntity::class, StudySegmentEntity::class, TargetEntity::class, NotebookArticleIdEntity::class],
@@ -15,6 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 abstract class WordMemoryDatabase : RoomDatabase() {
     abstract fun notebookDao(): NotebookDao
     internal abstract fun notebookIdentityDao(): NotebookIdentityDao
+    internal abstract fun articleCardDao(): ArticleCardDao
 
     companion object {
         @Volatile private var instance: WordMemoryDatabase? = null

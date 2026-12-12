@@ -3,6 +3,11 @@ package com.xuesui.englishapp.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +33,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -65,7 +72,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -86,6 +97,7 @@ import com.xuesui.englishapp.study.ReadingTargetMarker
 import com.xuesui.englishapp.study.buildReadingRequest
 import com.xuesui.englishapp.study.deliverReadingRequest
 import com.xuesui.englishapp.study.findLatinWordAtOffset
+import com.xuesui.englishapp.study.lookupChoices
 import com.xuesui.englishapp.study.prepareReadingParagraph
 import com.xuesui.englishapp.study.wordMemoryDocumentId
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -199,75 +211,45 @@ internal fun LibraryScreen(
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val horizontalPadding = WordMemoryLayout.horizontalPaddingDp(maxWidth.value.toInt()).dp
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = WordMemoryLayout.MAX_CONTENT_WIDTH_DP.dp)
-                            .padding(horizontal = horizontalPadding, vertical = 24.dp),
+            LazyColumn(
+                modifier = Modifier.align(Alignment.TopCenter).widthIn(max = WordMemoryLayout.MAX_CONTENT_WIDTH_DP.dp).fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Text("学习书架", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+                }
+                item {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            "语境记忆",
-                            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.Serif),
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "把每篇短文留在书架，继续上次的学习位置。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Button(onClick = onImport, modifier = Modifier.testTag("import-notebook")) {
+                        onImportStudyPackage?.let { importPackage ->
+                            Button(onClick = importPackage, modifier = Modifier.testTag("import-study-package")) {
                                 Icon(Icons.Rounded.Add, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("导入 Word 文档")
+                                Spacer(Modifier.width(6.dp))
+                                Text("导入学习包（含音频）")
                             }
-                            onImportStudyPackage?.let { importPackage ->
-                                OutlinedButton(
-                                    onClick = importPackage,
-                                    modifier = Modifier.testTag("import-study-package"),
-                                ) {
-                                    Text("导入学习包（含音频）")
-                                }
-                            }
+                        }
+                        OutlinedButton(onClick = onImport, modifier = Modifier.testTag("import-notebook")) {
+                            Text("导入 Word 文档")
                         }
                     }
                 }
                 if (notebooks.isEmpty()) {
-                    EmptyLibrary(Modifier.fillMaxSize())
+                    item { EmptyLibrary(Modifier.fillMaxWidth()) }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        item {
-                            Text(
-                                "学习档案 · ${notebooks.size} 篇",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .widthIn(max = WordMemoryLayout.MAX_CONTENT_WIDTH_DP.dp)
-                                    .padding(vertical = 4.dp),
-                            )
-                        }
-                        items(notebooks, key = { it.id }) { notebook ->
-                            NotebookCard(
-                                notebook = notebook,
-                                onOpen = { onOpen(notebook.id) },
-                                onRename = { renameTarget = notebook },
-                                onDelete = { deleteTarget = notebook },
-                            )
-                        }
-                        item { Spacer(Modifier.height(16.dp)) }
+                    item {
+                        Text("学习档案 · ${notebooks.size} 篇", style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(notebooks, key = { it.id }) { notebook ->
+                        NotebookCard(
+                            notebook = notebook,
+                            onOpen = { onOpen(notebook.id) },
+                            onRename = { renameTarget = notebook },
+                            onDelete = { deleteTarget = notebook },
+                        )
                     }
                 }
             }
@@ -511,6 +493,7 @@ internal fun StudyScreen(
                     itemsIndexed(orderedSegments, key = { _, item -> item.segment.id }) { paragraphIndex, item ->
                         StudySegment(
                             data = item,
+                            lookupText = englishParagraphs.getOrNull(paragraphIndex) ?: item.segment.englishText,
                             onVisibilityChange = { onVisibilityChange(item.segment.id, it) },
                             onDictationChange = { onDictationChange(item.segment.id, it) },
                             fontLevel = displayedFontLevel,
@@ -539,8 +522,8 @@ internal fun StudyScreen(
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         Column(
                             Modifier
-                                .fillMaxWidth()
                                 .widthIn(max = WordMemoryLayout.MAX_CONTENT_WIDTH_DP.dp)
+                                .fillMaxWidth()
                                 .heightIn(max = 180.dp)
                                 .background(MaterialTheme.colorScheme.surface)
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -605,13 +588,14 @@ private fun StudyHeader(
     onShowFontDialog: () -> Unit,
 ) {
     BoxWithConstraints(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
+        Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.4f)
+            .verticalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.background),
     ) {
         val horizontalPadding = WordMemoryLayout.horizontalPaddingDp(maxWidth.value.toInt()).dp
         Column(
             Modifier
-                .fillMaxWidth()
                 .widthIn(max = WordMemoryLayout.MAX_CONTENT_WIDTH_DP.dp)
+                .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .padding(horizontal = horizontalPadding, vertical = 12.dp),
         ) {
@@ -641,7 +625,7 @@ private fun StudyHeader(
                 }
                 IconButton(
                     onClick = onShowFontDialog,
-                    modifier = Modifier.testTag("font-size-control"),
+                    modifier = Modifier.testTag("font-size-control").semantics { contentDescription = "调整学习字号" },
                 ) {
                     Text("Aa", fontWeight = FontWeight.Bold)
                 }
@@ -669,6 +653,7 @@ private fun StudyHeader(
 @Composable
 private fun StudySegment(
     data: StudySegmentWithTargets,
+    lookupText: String,
     onVisibilityChange: (Boolean) -> Unit,
     onDictationChange: (String) -> Unit,
     fontLevel: Int,
@@ -688,12 +673,28 @@ private fun StudySegment(
     var draft by remember(segment.id, segment.dictationText) { mutableStateOf(segment.dictationText) }
     var englishLayout by remember(segment.id, segment.englishText) { mutableStateOf<TextLayoutResult?>(null) }
     val currentLookupRequested by rememberUpdatedState(onLookupRequested)
+    var selectingWord by rememberSaveable(segment.id) { mutableStateOf(false) }
+    if (selectingWord) {
+        val words = remember(lookupText) { lookupChoices(lookupText) }
+        AlertDialog(
+            onDismissRequest = { selectingWord = false },
+            title = { Text("选择要查的单词") },
+            text = {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    items(words, key = { it }) { word ->
+                        TextButton(onClick = { selectingWord = false; currentLookupRequested(word) }) { Text(word) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectingWord = false }) { Text("关闭") } },
+        )
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val horizontalPadding = WordMemoryLayout.horizontalPaddingDp(maxWidth.value.toInt()).dp
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = WordMemoryLayout.MAX_CONTENT_WIDTH_DP.dp)
+                .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .padding(horizontal = horizontalPadding, vertical = 8.dp)
                 .testTag("study-segment-$paragraphIndex"),
@@ -716,7 +717,7 @@ private fun StudySegment(
                     Column(Modifier.weight(1f)) {
                         Text(
                             "第 ${(segment.position + 1).toString().padStart(3, '0')} 段",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
@@ -753,14 +754,18 @@ private fun StudySegment(
                 Spacer(Modifier.height(16.dp))
                 SegmentTranslationActions(
                     chineseVisible = segment.chineseVisible,
+                    onSelectWord = { selectingWord = true },
                     onVisibilityChange = onVisibilityChange,
                     playbackControl = playbackControl,
                     paragraphIndex = paragraphIndex,
                     readingEnabled = readingEnabled,
                     onReadingRequested = onReadingRequested,
                 )
-                if (segment.chineseVisible) {
-                    Spacer(Modifier.height(16.dp))
+                AnimatedVisibility(
+                    visible = segment.chineseVisible,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
                     Text(
                         highlightedText(
                             segment.chineseText,
@@ -768,6 +773,9 @@ private fun StudySegment(
                             chinese = true,
                             highlightColor = MaterialTheme.colorScheme.primary,
                         ),
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
+                            .padding(12.dp),
                         style = studyTextStyle,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -791,6 +799,7 @@ private fun StudySegment(
 @Composable
 private fun SegmentTranslationActions(
     chineseVisible: Boolean,
+    onSelectWord: () -> Unit,
     onVisibilityChange: (Boolean) -> Unit,
     playbackControl: (@Composable () -> Unit)?,
     paragraphIndex: Int,
@@ -824,6 +833,7 @@ private fun SegmentTranslationActions(
                 Text("本段朗读")
             }
         }
+        TextButton(onClick = onSelectWord) { Text("本段查词") }
     }
 }
 

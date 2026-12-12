@@ -1,6 +1,20 @@
 # 功能 1 当前状态（Android Library）
 
-当前交付：v0.8.0 双端文档桥接及删除成功通知。总控已将初次交付提交为 49970c3 并合入 master；本次只补 2026-11-08 删除事件，旧验证直接沿用。自动测试、Android 测试源码编译和设备验收分别记录如下。
+当前交付为 Android 2.1 候选的功能1 v0.9.0，已完成模块验证，可接入宿主。v0.8.0 双端文档桥接和删除通知的历史证据保留在下方。
+
+## 2026-12-12 · v0.9.0 记忆卡与阅读
+
+宿主在「记忆卡」目的地调用无参 `com.xuesui.englishapp.feature.WordCardsFeature()`。阅读、学习包和删除回调继续使用原入口。完整选词、复习和存储契约见 `PUBLIC_CONTRACT.md`。
+
+- 最终离线定向测试通过 27 项，失败、错误、跳过均为 0。其中记忆卡评分、日期、筛选和防重复动作 6 项，选词流式解析和顺序 5 项，长按及点选查词 14 项，阅读布局策略 2 项。结果在 `build/test-results/testDebugUnitTest/TEST-*.xml`。
+- 另在 Windows 临时 SQLite 文件上使用新库导出的 schema 和 KSP 生成的 DAO SQL，实测关闭重开后恢复翻面、方向和队列，评分中途回滚，评分后重开与重复导入保留到期日、易错次数和间隔，以及下一张和完成时的卡片定位。此项验证覆盖桌面 SQLite 存储层。
+- `compileDebugAndroidTestKotlin` 编译通过，包括新的 `CardPersistenceTest`（真实 Room 两次重开、并发评分、同号异词、旧默写保留）和 `CardReviewUiTest`（显式翻面、评分、完成）。本轮未在模拟器或手机执行仪器测试。SAF 选择真实 Studio 导出、升级旧文章、切换宿主标签、读屏、窄屏及系统减弱动效仍待整包验证。
+- `assembleDebug` 成功，`build/outputs/aar/feature-01-word-memory-debug.aar` 为 576420 字节，SHA-256 `4F08EA7656957F6F4920CBF075B412CD0A5FCAE53FCD8517AEF77EA36B71CD7B`，模块 APK 数量为 0。
+- 原 `word-memory.db` 保持 Room 3，新增文章目标只读 DAO。独立 `word-cards.db` 从 Room 1 建库，schema 在 `schemas/com.xuesui.englishapp.cards.CardDatabase/1.json`。模块增加 Gson 2.11.0 用于严格流式 JSON 解析。
+
+```powershell
+& 'feature-01-word-memory\tools\test-module.ps1' -Tasks @(':feature-01-word-memory:testDebugUnitTest', '--tests', 'com.xuesui.englishapp.cards.*', '--tests', 'com.xuesui.englishapp.ui.WordMemoryLayoutTest', '--tests', 'com.xuesui.englishapp.study.LatinWordLookupTest', ':feature-01-word-memory:compileDebugAndroidTestKotlin', ':feature-01-word-memory:assembleDebug', '--offline')
+```
 
 ## 2026-11-08 删除事件定向补充
 
