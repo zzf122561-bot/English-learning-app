@@ -1,5 +1,17 @@
 # 当前状态
 
+**2026-12-12 · Android 2.1 / feature-03-media 0.2.0 · ready_for_integration**。对应总控下发的 `841d085` 后本工作区媒体模块差异。总控可直接沿用 `MediaMiniPlayer()`、`MediaPlayButton(...)` 和原服务接线。播放器继续使用 Media3 1.11.1，新增 Compose 动画和 Android UI 测试依赖使用工程已有 BOM。学习包协议、存储、数据库及权限没有变更。
+
+播放条随选曲出现，沉浸听读页支持当前段定位、队列选段、译文显隐、倍速和段内进度调节。进度提交前核对 Media3 当前条目标识和 seek 能力，切段、音频更新及暂停状态均由现有播放器管理。
+
+定向验证在本 worktree 运行 `:feature-03-media:testDebugUnitTest --tests com.xuesui.englishapp.media.PlaybackQueueTest :feature-03-media:compileDebugAndroidTestKotlin :feature-03-media:bundleReleaseAar`。最终离线构建成功。7 项 JVM 测试通过（0 失败、0 错误、0 跳过），覆盖单段结束、全文重播、相邻/越界、暂停切段、取消与旧拖动、未知时长和时间钳制。日志 `build/reports/android-2-1-player.log`，结果 `build/test-results/testDebugUnitTest/TEST-com.xuesui.englishapp.media.PlaybackQueueTest.xml`。
+
+新增 `PlayerAccessibilityTest` 编译通过，测试使用真实界面组件和合成播放状态，覆盖空闲折叠、按钮语义、无障碍进度操作、队列当前项及收起保持暂停。本轮设备执行、TalkBack、动画开关、窄屏/横屏/大字体实看、跨标签连续播放与锁屏控制待总控集成验收。既有导入和后台服务证据沿用。
+
+0.2.0 产物 `build/outputs/aar/feature-03-media-release.aar`，220479 字节，SHA-256 `194ccafe8f4d8b745019701b6443a52d6fb5e476def447d16f86c77927419c3e`。检查 AAR 内 JNI、.so、.apk 条目共 0 项。
+
+## 0.1.0 历史交接
+
 目标 **0.1.0**，状态 **ready_for_integration**。本轮实现基于总控初始化 `0917d1f942864090799bdc2dd859a68ccb207122`；功能对话未执行 Git，最终差异由总控登记。仅维护 `feature-03-media` 的源代码、测试与文档；模块完成不等于 App 集成、正式发布或设备验收。
 
 ## 2026-11-08 Studio 真实产物互通测试补充

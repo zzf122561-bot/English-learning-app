@@ -1,10 +1,12 @@
-# 学习包与播放器 0.1.0
+# 学习包与播放器 0.2.0
 
 Android Library。读取电脑导出的完整 `.saber.zip`，保存逐段音频，并提供一套 Media3 播放器与后台 MediaSession。没有手机生成、模型安装、下载或旧 runtime 依赖。协议唯一正文为 `../study-contracts/STUDY_PACKAGE_V1.md`；当前交付和证据见 `STATUS.md`。
 
 ## 宿主接线
 
 宿主创建并复用同一个 `StudyDocumentGateway`，在根 Compose 中调用 `MediaRuntimeHost(documents)`。它只恢复未完成的导入，不启动声音。阅读页自然段调用 `MediaPlayButton(documentId, paragraphIndex, documents)`，顶部传 `paragraphIndex = null` 播放全文。在需要显示全局控制的位置调用 `MediaMiniPlayer()`，点击展开沉浸播放器；控件离页/收起不释放播放器。译文默认隐藏，可手动显隐，目标词在沉浸正文中加粗。
+
+播放条在选中音频后出现。点击篇名展开听读页，点右上角队列可直接定位当前段或另选一段。可拖动本段进度、点按上一段或下一段、调整倍速；暂停时切段会继续保持暂停。返回键先退出队列，再收起听读页。宿主可以直接放置 `MediaMiniPlayer()`，空闲时该组件不占高度。
 
 文件选择与通知运行时权限由宿主处理。取得内容流后在宿主的后台协程调用：
 
