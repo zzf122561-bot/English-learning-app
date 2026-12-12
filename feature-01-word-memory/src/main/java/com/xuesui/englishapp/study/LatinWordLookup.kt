@@ -3,15 +3,7 @@ package com.xuesui.englishapp.study
 internal fun findLatinWordAtOffset(text: String, offset: Int): String? {
     if (offset !in text.indices) return null
 
-    val characters = buildList {
-        var start = 0
-        while (start < text.length) {
-            val codePoint = text.codePointAt(start)
-            val end = start + Character.charCount(codePoint)
-            add(CodePointCharacter(start, end, codePoint))
-            start = end
-        }
-    }
+    val characters = text.codePointCharacters()
     val touchedIndex = characters.indexOfFirst { offset in it.start until it.end }
     if (touchedIndex < 0 || !characters.isWordCharacter(touchedIndex)) return null
 
@@ -21,6 +13,32 @@ internal fun findLatinWordAtOffset(text: String, offset: Int): String? {
     while (last < characters.lastIndex && characters.isWordCharacter(last + 1)) last++
 
     return text.substring(characters[first].start, characters[last].end)
+}
+
+internal fun lookupChoices(text: String): List<String> {
+    val characters = text.codePointCharacters()
+    val words = linkedSetOf<String>()
+    var index = 0
+    while (index < characters.size) {
+        if (!characters.isWordCharacter(index)) {
+            index++
+            continue
+        }
+        val start = characters[index].start
+        do { index++ } while (index < characters.size && characters.isWordCharacter(index))
+        words.add(text.substring(start, characters[index - 1].end))
+    }
+    return words.toList()
+}
+
+private fun String.codePointCharacters() = buildList {
+    var start = 0
+    while (start < this@codePointCharacters.length) {
+        val point = this@codePointCharacters.codePointAt(start)
+        val end = start + Character.charCount(point)
+        add(CodePointCharacter(start, end, point))
+        start = end
+    }
 }
 
 private data class CodePointCharacter(

@@ -6,6 +6,19 @@ import org.junit.Test
 
 class LatinWordLookupTest {
     @Test
+    fun tapChoicesFollowLongPressBoundariesAndWordOrder() {
+        val text = "😀 We’re testing naïve re-entry, in 2026. We’re testing."
+        val words = lookupChoices(text)
+        assertEquals(listOf("We’re", "testing", "naïve", "re-entry", "in"), words)
+        var from = 0
+        for (word in words) {
+            val offset = text.indexOf(word, from)
+            assertEquals(word, findLatinWordAtOffset(text, offset))
+            from = offset + word.length
+        }
+    }
+
+    @Test
     fun returnsOrdinaryWordAtTouchedOffset() {
         assertEquals("context", findLatinWordAtOffset("Use context today", 5))
     }
