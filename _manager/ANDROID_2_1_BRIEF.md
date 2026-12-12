@@ -8,7 +8,7 @@
 
 ## 独立派工
 
-回复对象为总控 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`。每一任务只维护登记 worktree 内自己的模块，现行 PROJECT.md、本文件及既有模块测试工具所需的 `_manager/tools/gradle-hosts.txt` 明确可读。按原模块规则测试，提交、签名与 APK 归总控。用 GPT-6.2 Sol / High。完成或遇到阻塞时主动向总控一次性汇报差异、公共契约/数据变化、测试结果与未覆盖项，然后待命。发送失败使用本模块 MANAGER_OUTBOX.md。
+回复对象为总控 ENG-APP管理员 `01a024cb-1fba-7b23-a357-67eb2ad592b4`。每一任务只维护登记 worktree 内自己的模块，现行 PROJECT.md、本文件及既有模块测试工具所需的 `_manager/tools/gradle-hosts.txt` 明确可读。按原模块规则测试，提交、签名与 APK 归总控。沿用用户选定的对话配置，直接开发。完成或遇到阻塞时主动向总控一次性汇报差异、公共契约/数据变化、测试结果与未覆盖项，然后待命。发送失败使用本模块 MANAGER_OUTBOX.md。
 
 ### 功能1 · feature-01-word-memory / 0.9.0
 
