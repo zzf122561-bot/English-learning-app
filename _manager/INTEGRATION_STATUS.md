@@ -1,5 +1,9 @@
 # App 集成状态
 
+## 2026-12-12 Android 2.1.0 界面与记忆卡
+
+三个模块已合入主线，宿主使用同一签名从 `c5e68fa` 构建了 2.1.0（11）test.001。Windows Studio 原有的选词导出可直接用于手机复习。验证、安装包和设备验收进度见 [候选发布记录](releases/app/v2.1.0/test.001/RELEASE.md)。
+
 ## 2026-11-21 Windows 离线安装包已交付
 
 Windows saber Studio 0.1.0 可通过 EXE 自选目录安装。安装后的两段离线生成、学习包导出和卸载保留词库已在本机验证。用户入口见 [handoff](../handoff/README.md)，程序来源、文件身份和验证记录见 [setup.001](releases/studio/v0.1.0/setup.001/RELEASE.md)。
