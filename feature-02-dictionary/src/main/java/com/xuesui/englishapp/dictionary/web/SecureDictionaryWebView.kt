@@ -98,6 +98,8 @@ internal class SecureDictionaryWebViewClient(
 
 @Composable
 internal fun SecureDictionaryWebView(
+    dictionaryId: String,
+    headword: String,
     html: String,
     modifier: Modifier = Modifier,
     resourceReader: (String) -> MdictResource?,
@@ -129,19 +131,19 @@ internal fun SecureDictionaryWebView(
             webView.destroy()
         }
     }
+    // Keep zoom and transient Compose controls out of the document identity.
+    val entry = remember(dictionaryId, headword, html) { DocumentIdentity(dictionaryId, headword, html) }
     AndroidView(
         factory = { webView },
         modifier = modifier,
         update = { view ->
-            val document = secureHtmlDocument(html)
             val zoom = DictionaryFontScale.textZoom(fontLevel)
-            view.settings.textZoom = zoom
-            val renderKey = document.hashCode() to zoom
-            if (view.tag != renderKey) {
-                view.tag = renderKey
+            if (view.settings.textZoom != zoom) view.settings.textZoom = zoom
+            if (view.tag != entry) {
+                view.tag = entry
                 view.loadDataWithBaseURL(
                     DictionaryWebSecurityPolicy.BASE_URL,
-                    document,
+                    secureHtmlDocument(html),
                     "text/html",
                     "UTF-8",
                     null,
@@ -150,6 +152,8 @@ internal fun SecureDictionaryWebView(
         },
     )
 }
+
+internal data class DocumentIdentity(val dictionaryId: String, val headword: String, val html: String)
 
 internal fun dispatchDictionaryNavigation(
     decision: NavigationDecision,

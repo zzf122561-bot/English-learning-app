@@ -1,8 +1,24 @@
 # 功能 2 当前状态（Android Library）
 
-更新时间：2026-11-07
+更新时间：2026-12-12
 
-## 当前阶段
+## 当前阶段 · 0.4.0 / Android 2.1
+
+`ready_for_integration / awaiting_manager_build`。来源为总控登记的 `841d085`。词典使用宿主明暗配色，搜索草稿可以独立清除。结果选择、建议和排序控件使用局部短动效。管理返回保留有效的词典标签和当前正文视图。
+
+| 定向验证 | 本轮证据 |
+|---|---|
+| JVM | 25 项通过，失败、错误、跳过均为 0。入口契约 7 项、查询协调 7 项、WebView 策略 11 项。XML 在 `build/test-results/testDebugUnitTest/`。 |
+| Android 测试 | 4 个源码文件、16 项编译成功，其中布局测试 6 项。新增深色界面用例使用合成词条检查管理往返、草稿清除、单 WebView 与阅读位置。仪器测试未执行。 |
+| 构建 | `BUILD SUCCESSFUL`，37 tasks，10 executed、27 up-to-date。功能目录 APK=0，AAR native/JNI=0。 |
+| AAR | `build/outputs/aar/feature-02-dictionary-debug.aar`，493,984 bytes，SHA-256 `E26DBA2FF14ECE57EEE017BE9DAF620D49B809466782CF33050CC9522666017F`。 |
+| 契约及数据 | 公共 Compose 入口沿用现有签名，数据库为 Room 2，本轮迁移数为 0。 |
+
+使用 `tools/test-module.ps1 -Tasks` 运行模块的 `testDebugUnitTest`（以 `--tests` 选择上表三个测试类）、`compileDebugAndroidTestKotlin` 和 `assembleDebug`。首次获取已有协程依赖时 Maven Central 出现 TLS 握手错误，成功构建仅为该进程传入 `-Dhttps.proxyHost=127.0.0.1` 与 `-Dhttps.proxyPort=7897`。
+
+设备验收待办为宿主明暗主题与读屏、关闭系统动画、真实词典的脚本/滚动/发音，以及从文章长按查词后一次返回原位。解析许可与真实词典扫描沿用已有证据。
+
+## 历史阶段 · 0.3.0 / saber 1.4.0
 
 - 功能版本：`0.3.0`，目标集成 saber `1.4.0`。
 - 状态：`integrated / awaiting_user_device_validation`；总控已提交6402e84并合入[saber1.4.0 test.001](../_manager/releases/app/v1.4.0/test.001/RELEASE.md)，整包已构建签名归档，设备未执行。
@@ -12,7 +28,7 @@
 - 直接使用宿主 MaterialTheme，留白 16/20dp、圆角 16dp、轻边线、主要触点至少 48dp，宽屏内容居中且不超过 720dp；宿主负责 system bar/bottom bar inset。
 - v0.2.1 受控内部链接和脚本兼容、词典 CSS 与逐词典字号继续保留。解析、资源、HTML 改写、音频、导入、Room v2/迁移和公共 DictionaryFeature 签名未修改。
 
-## 本轮验证与产物
+## v0.3.0 验证与产物
 
 命令（本 worktree，使用既有授权 hosts 文件）：
 
@@ -56,7 +72,7 @@
 
 只记录结构计数，没有记录或复制词典正文。本轮未读取私人词典，未重新扫描其链接或脚本。受控文档继续默认兼容内部路径/query/fragment、相对链接、自定义词典 scheme 与内联事件；外部网页、file/content/intent/跨应用访问仍隔离，不新增 JS Bridge。
 
-## 下一步
+## v0.3.0 交接记录
 
 本轮已完成一次 FEATURE_MILESTONE 汇报并由总控接收，功能任务停止等待设备反馈。共享根主题/系统栏留白接线与 saber 1.4.0 候选构建已完成；设备需验证窄屏/大字号/长名称、管理操作、真实 CSS/正文和快速查词一次返回原阅读位置。不以模块或整包编译替代视觉实机。
 

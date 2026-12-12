@@ -53,7 +53,7 @@ internal class DictionaryQueryCoordinator(
     @Volatile var snapshot = DictionaryQuerySnapshot("", "", emptyList(), null, emptyList())
         private set
 
-    suspend fun query(rawQuery: String): DictionaryQuerySnapshot {
+    suspend fun query(rawQuery: String, preferredDictionary: String? = null): DictionaryQuerySnapshot {
         val displayQuery = rawQuery.trim()
         val normalized = displayQuery.lowercase(Locale.ROOT)
         val dictionaries = enabledProvider()
@@ -110,7 +110,8 @@ internal class DictionaryQueryCoordinator(
                     }
                 }
             }
-            val selected = tabs.firstOrNull { it.html != null }?.dictionaryId
+            val selected = preferredDictionary?.takeIf { id -> tabs.any { it.dictionaryId == id } }
+                ?: tabs.firstOrNull { it.html != null }?.dictionaryId
                 ?: tabs.firstOrNull()?.dictionaryId
             DictionaryQuerySnapshot(
                 displayQuery = displayQuery,

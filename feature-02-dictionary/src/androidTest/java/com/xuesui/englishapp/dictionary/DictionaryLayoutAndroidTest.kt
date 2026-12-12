@@ -1,24 +1,28 @@
 package com.xuesui.englishapp.dictionary
 
 import androidx.activity.ComponentActivity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -44,6 +48,7 @@ import com.xuesui.englishapp.dictionary.query.DictionaryQuerySnapshot
 import com.xuesui.englishapp.dictionary.query.DictionaryResultTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -110,6 +115,44 @@ class DictionaryLayoutAndroidTest {
     }
 
     @Test
+    fun darkLookupKeepsOneWebViewAndReadingPositionAcrossManagement() {
+        val body = "<p style='height:6000px'>Sample entry</p>"
+        val tabs = listOf(
+            DictionaryResultTab("builtin", "内置测试词典", body, null),
+            DictionaryResultTab("imported", "导入测试词典", body, null),
+        )
+        show(360, 1.5f, DictionaryUiState(input = "sample", dictionaries = fixtures(),
+            query = DictionaryQuerySnapshot("sample", "sample", tabs, "builtin", emptyList())), dark = true)
+        fun web() = compose.activity.window.decorView.webViews().single()
+        val first = compose.runOnIdle { web() }
+        compose.waitUntil(10_000) {
+            compose.runOnUiThread { first.progress == 100 && first.contentHeight > 2000 }
+        }
+        val scroll = compose.runOnIdle { first.scrollTo(0, 240); first.scrollY }
+        assertTrue(scroll > 0)
+        compose.onNodeWithContentDescription("清除输入").performScrollTo().performClick()
+        compose.onNodeWithText("sample").assertExists()
+        compose.onNodeWithText("词典管理").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("返回查询").performClick()
+        compose.runOnIdle {
+            assertSame(first, web())
+            assertEquals(scroll, first.scrollY)
+        }
+        compose.onNodeWithTag("dictionary-tabs").performScrollTo().performScrollToNode(hasText("导入测试词典"))
+        compose.onNodeWithText("导入测试词典").performClick().assertIsSelected()
+        compose.runOnIdle {
+            assertSame(first, web())
+            assertEquals("imported", (web().tag as com.xuesui.englishapp.dictionary.web.DocumentIdentity).dictionaryId)
+        }
+    }
+
+    private fun View.webViews(): List<WebView> = when (this) {
+        is WebView -> listOf(this)
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).webViews() }
+        else -> emptyList()
+    }
+
+    @Test
     fun quickLookupSystemBackAndToolbarShareOneCloseRequest() {
         verifyQuickReturn(systemFirst = true)
     }
@@ -137,6 +180,7 @@ class DictionaryLayoutAndroidTest {
         compose.onNodeWithText("导入文件夹").assertIsDisplayed()
         compose.onNodeWithTag("dictionary-name-imported").performScrollTo().assertTextFits(expectWrap = true)
         compose.onNodeWithTag("dictionary-enabled-imported").performScrollTo().assertIsDisplayed().performClick()
+        inImportedCard(hasText("调整顺序")).performScrollTo().performClick()
         inImportedCard(hasContentDescription("上移")).performScrollTo().assertIsNotEnabled()
         inImportedCard(hasContentDescription("下移")).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithTag("dictionary-font-imported").performScrollTo().assertIsDisplayed().performClick()
@@ -175,9 +219,9 @@ class DictionaryLayoutAndroidTest {
         compose.onNodeWithText("词典管理").assertDoesNotExist()
         if (systemFirst) {
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-            compose.onNodeWithContentDescription("返回").performClick()
+            compose.onNodeWithContentDescription("返回阅读").performClick()
         } else {
-            compose.onNodeWithContentDescription("返回").performClick()
+            compose.onNodeWithContentDescription("返回阅读").performClick()
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         }
         compose.runOnIdle {
@@ -200,19 +244,23 @@ class DictionaryLayoutAndroidTest {
         onSearch: (String) -> Unit = {},
         onSelect: (String) -> Unit = {},
         onPronounce: () -> Unit = {},
+        dark: Boolean = false,
     ) {
         compose.setContent {
             val density = LocalDensity.current
             var input by remember { mutableStateOf(state.input) }
+            var managing by remember { mutableStateOf(state.managing) }
+            var selected by remember { mutableStateOf(state.query.selectedDictionaryId) }
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF315DA8))) {
+                MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                     Box(Modifier.requiredWidth(widthDp.dp).fillMaxHeight()) {
                         DictionaryScreen(
-                            state = state.copy(input = input),
+                            state = state.copy(input = input, managing = managing,
+                                query = state.query.copy(selectedDictionaryId = selected)),
                             presentation = presentation,
                             onClose = onClose,
                             snackbar = remember { SnackbarHostState() },
-                            onManagement = onManagement,
+                            onManagement = { managing = it; onManagement(it) },
                             onImport = {},
                             onEnabled = onEnabled,
                             onFontLevel = onFont,
@@ -220,7 +268,7 @@ class DictionaryLayoutAndroidTest {
                             onDelete = onDelete,
                             onInput = { input = it },
                             onSearch = onSearch,
-                            onSelectDictionary = onSelect,
+                            onSelectDictionary = { selected = it; onSelect(it) },
                             onPronounce = onPronounce,
                             onAudioAction = {},
                             onInternalLookup = {},
