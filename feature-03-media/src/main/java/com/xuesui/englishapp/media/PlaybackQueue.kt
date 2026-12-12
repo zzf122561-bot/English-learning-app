@@ -17,6 +17,10 @@ internal class PlaybackQueue(val indexes: List<Int>) {
     fun adjacent(direction: Int): Int? { require(direction == -1 || direction == 1); return indexes.getOrNull(cursor + direction) }
 }
 internal fun boundedSeek(position: Long, duration: Long): Long? = if (duration <= 0) null else position.coerceIn(0, duration)
+
+internal fun seekForCurrentItem(expected: String?, current: String?, position: Long, duration: Long): Long? =
+    if (expected != null && current == expected) boundedSeek(position, duration) else null
+
 internal class SelectionFence {
     var epoch = 0L; private set
     fun next(): Long = ++epoch

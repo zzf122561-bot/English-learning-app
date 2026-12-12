@@ -4,6 +4,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlaybackQueueTest {
+    @Test fun staleDragDoesNotSeekAnotherParagraphOrReplacementRevision() {
+        assertNull(seekForCurrentItem("rev1:0", "rev1:1", 800, 1500))
+        assertNull(seekForCurrentItem("rev1:0", "rev2:0", 800, 1500))
+        assertNull(seekForCurrentItem(null, null, 800, 1500))
+        assertNull(seekForCurrentItem("rev1:0", "rev1:0", 800, 0))
+        assertEquals(1500L, seekForCurrentItem("rev1:0", "rev1:0", 2000, 1500))
+    }
+
+    @Test fun adjacentNavigationUsesVisibleParagraphsAndRespectsPausedIntentAtBothEnds() {
+        val queue = PlaybackQueue(listOf(0, 1, 2))
+        queue.pause()
+        assertNull(queue.adjacent(-1))
+        assertTrue(queue.select(queue.adjacent(1)!!))
+        assertEquals(1, queue.paragraph)
+        assertEquals(0, queue.adjacent(-1))
+        assertTrue(queue.select(queue.adjacent(1)!!))
+        assertNull(queue.adjacent(1))
+        assertFalse(queue.select(3))
+        assertFalse(queue.desired)
+        assertEquals(2, queue.paragraph)
+    }
     @Test fun singleParagraphEndsAndNeverAdvances() {
         val queue = PlaybackQueue(listOf(4)); queue.ended()
         assertTrue(queue.completed); assertFalse(queue.desired); assertNull(queue.adjacent(1)); assertEquals(4, queue.paragraph)

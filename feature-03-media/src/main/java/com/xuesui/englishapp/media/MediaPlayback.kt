@@ -17,6 +17,7 @@ internal data class MediaPlaybackState(
     val phase: MediaPhase = MediaPhase.IDLE, val documentId: String? = null,
     val paragraph: Int? = null, val single: Int? = null, val indexes: List<Int> = emptyList(),
     val desired: Boolean = false, val position: Long = 0, val duration: Long = 0,
+    val seekableMediaId: String? = null,
     val speed: Float = 1f, val selection: AudioSelection? = null, val message: String = "选择本段或全文开始播放",
     val recovering: Boolean = false,
 )
@@ -48,7 +49,7 @@ internal class MediaPlayback(private val app: Context, private val store: MediaS
     private val progress = object : Runnable {
         override fun run() {
             player?.let { output ->
-                if (lease != null) mutable.value = mutable.value.copy(position = output.currentPosition.coerceAtLeast(0), duration = output.duration.coerceAtLeast(0))
+                if (lease != null) mutable.value = mutable.value.withProgress(output)
             }
             if (service != null) main.postDelayed(this, 500)
         }
@@ -116,7 +117,7 @@ internal class MediaPlayback(private val app: Context, private val store: MediaS
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (this@MediaPlayback.player !== output) return
                 // Focus/noisy and controller pause must never become a delayed automatic play.
-                if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                if (!playWhenReady && queue?.completed != true && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                     queue?.pause(); publish(MediaPhase.PAUSED)
                 }
             }
@@ -141,7 +142,7 @@ internal class MediaPlayback(private val app: Context, private val store: MediaS
 
     fun pause() {
         checkMain(); fence.next(); queue?.pause(); player?.pause()
-        if (request != null) publish(MediaPhase.PAUSED, "已暂停 · 可继续")
+        if (request != null && queue?.completed != true) publish(MediaPhase.PAUSED, "已暂停 · 可继续")
     }
     fun resume() {
         checkMain(); fence.next()
@@ -149,19 +150,25 @@ internal class MediaPlayback(private val app: Context, private val store: MediaS
         if (q == null || lease == null) { request?.let { selected -> documents?.let { play(selected.first, selected.second, it) } }; return }
         val wasComplete = q.completed; q.resume()
         if (player == null) {
-            try { app.startService(Intent(app, StudyMediaService::class.java)) } catch (failure: RuntimeException) { fail("无法继续播放：${failure.message}") }
+            try {
+                app.startService(Intent(app, StudyMediaService::class.java))
+            } catch (failure: RuntimeException) {
+                fail("无法继续播放：${failure.message}")
+                return
+            }
         } else {
             if (wasComplete) player?.seekTo(0, 0)
             prepare(); player?.play()
         }
-        publish(MediaPhase.PREPARING)
+        publish(if (player?.isPlaying == true) MediaPhase.PLAYING else MediaPhase.PREPARING)
     }
     fun seek(position: Long, expectedId: String? = player?.currentMediaItem?.mediaId) {
         val output = player ?: return
-        if (expectedId != output.currentMediaItem?.mediaId) return
-        boundedSeek(position, output.duration)?.let {
+        if (!output.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return
+        seekForCurrentItem(expectedId, output.currentMediaItem?.mediaId, position, output.duration)?.let {
             queue?.let { q -> if (q.completed) { output.pause(); q.select(q.paragraph, play = false) } }
-            output.seekTo(it); mutable.value = mutable.value.copy(position = it)
+            output.seekTo(it)
+            mutable.value = mutable.value.withProgress(output)
         }
     }
     fun selectParagraph(index: Int) {
@@ -171,7 +178,11 @@ internal class MediaPlayback(private val app: Context, private val store: MediaS
         if (!play) player?.pause()
         if (!q.select(index, play)) return
         fence.next(); player?.seekTo(q.cursor, 0); if (q.desired) player?.play()
-        publish(if (q.desired) MediaPhase.PREPARING else MediaPhase.PAUSED)
+        publish(when {
+            !q.desired -> MediaPhase.PAUSED
+            player?.isPlaying == true -> MediaPhase.PLAYING
+            else -> MediaPhase.PREPARING
+        })
     }
     fun adjacent(direction: Int) { queue?.adjacent(direction)?.let(::selectParagraph) }
     fun setSpeed(value: Float) {
@@ -190,17 +201,29 @@ internal class MediaPlayback(private val app: Context, private val store: MediaS
     }
     private fun fail(message: String) {
         fence.next(); queue?.pause(); resetOutput()
-        mutable.value = mutable.value.copy(phase = MediaPhase.FAILED, desired = false, message = message, position = 0, duration = 0)
+        mutable.value = mutable.value.copy(
+            phase = MediaPhase.FAILED, desired = false, message = message,
+            position = 0, duration = 0, seekableMediaId = null,
+        )
     }
     private fun publish(phase: MediaPhase, message: String? = null) {
         val q = queue
         mutable.value = mutable.value.copy(phase = phase, paragraph = q?.paragraph, desired = q?.desired == true,
-            speed = speed, position = if (lease != null) player?.currentPosition?.coerceAtLeast(0) ?: 0 else 0,
-            duration = if (lease != null) player?.duration?.coerceAtLeast(0) ?: 0 else 0,
+            speed = speed,
             message = message ?: when (phase) {
                 MediaPhase.PAUSED -> "播放已暂停"; MediaPhase.COMPLETED -> "播放完毕 · 可重播"
                 else -> "第${(q?.paragraph ?: 0) + 1}段 · ${speed}×"
-            })
+            }).withProgress(player.takeIf { lease != null })
+    }
+    private fun MediaPlaybackState.withProgress(output: Player?): MediaPlaybackState {
+        val duration = output?.duration?.coerceAtLeast(0) ?: 0
+        return copy(
+            position = output?.currentPosition?.coerceAtLeast(0) ?: 0,
+            duration = duration,
+            seekableMediaId = output?.currentMediaItem?.mediaId?.takeIf {
+                duration > 0 && output.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+            },
+        )
     }
     internal fun detached(host: StudyMediaService) {
         if (service !== host) return
