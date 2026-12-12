@@ -4,6 +4,11 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -28,6 +33,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +45,10 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Search
@@ -46,13 +57,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -69,13 +80,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -191,6 +209,11 @@ internal fun DictionaryScreen(
     val latestClose by rememberUpdatedState(onClose)
     val closeGate = remember(presentation) { CloseRequestGate { latestClose() } }
     val isManaging = DictionaryEntryPolicy.isManaging(presentation, state.managing)
+    val focus = LocalFocusManager.current
+    val openManagement = {
+        focus.clearFocus()
+        onManagement(true)
+    }
 
     BackHandler(enabled = isManaging) { onManagement(false) }
     BackHandler(enabled = presentation == DictionaryPresentation.QUICK_LOOKUP && !isManaging) {
@@ -202,26 +225,14 @@ internal fun DictionaryScreen(
         // The App shell owns system bars and bottom-navigation insets.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        if (isManaging) {
-            DictionaryManagementPage(
-                dictionaries = state.dictionaries,
-                busy = state.busy,
-                onBack = { onManagement(false) },
-                onImport = onImport,
-                onEnabled = onEnabled,
-                onFontLevel = onFontLevel,
-                onMove = onMove,
-                onDelete = onDelete,
-                modifier = Modifier.padding(padding),
-            )
-        } else {
+        Box(Modifier.fillMaxSize().padding(padding)) {
             DictionaryLookupPage(
                 state = state,
                 presentation = presentation,
                 onClose = closeGate::request,
                 onInput = onInput,
                 onSearch = onSearch,
-                onManage = { onManagement(true) },
+                onManage = openManagement,
                 onSelectDictionary = onSelectDictionary,
                 onPronounce = onPronounce,
                 onAudioAction = onAudioAction,
@@ -229,8 +240,24 @@ internal fun DictionaryScreen(
                 resourceReader = resourceReader,
                 onResourceError = onResourceError,
                 onNavigationBlocked = onNavigationBlocked,
-                modifier = Modifier.padding(padding),
+                // An unplaced page retains its document and scroll states without receiving taps.
+                modifier = Modifier.layout { measurable, constraints ->
+                    val page = measurable.measure(constraints)
+                    layout(page.width, page.height) { if (!isManaging) page.place(0, 0) }
+                },
             )
+            if (isManaging) {
+                DictionaryManagementPage(
+                    dictionaries = state.dictionaries,
+                    busy = state.busy,
+                    onBack = { onManagement(false) },
+                    onImport = onImport,
+                    onEnabled = onEnabled,
+                    onFontLevel = onFontLevel,
+                    onMove = onMove,
+                    onDelete = onDelete,
+                )
+            }
         }
     }
 }
@@ -255,6 +282,11 @@ private fun DictionaryLookupPage(
 ) {
     val colors = MaterialTheme.colorScheme
     val query = state.query
+    val focus = LocalFocusManager.current
+    val submitSearch = {
+        focus.clearFocus()
+        onSearch(state.input)
+    }
     Box(modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
             val horizontalPadding = if (maxWidth < 360.dp) 16.dp else 20.dp
@@ -272,12 +304,12 @@ private fun DictionaryLookupPage(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (presentation == DictionaryPresentation.QUICK_LOOKUP) {
                             IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回阅读")
                             }
                         }
                         Text(
                             if (presentation == DictionaryPresentation.FULL) "词典" else "快速查词",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.headlineSmall,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
@@ -287,7 +319,7 @@ private fun DictionaryLookupPage(
                             TextButton(onClick = onManage, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("管理", fontSize = 14.sp)
+                                Text("词典管理", fontSize = 14.sp)
                             }
                         }
                     }
@@ -297,15 +329,28 @@ private fun DictionaryLookupPage(
                         modifier = Modifier.fillMaxWidth().testTag("dictionary-search"),
                         singleLine = true,
                         label = { Text("查单词") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = colors.surface,
+                            unfocusedContainerColor = colors.surfaceContainerLow,
+                            focusedBorderColor = colors.primary,
+                            unfocusedBorderColor = colors.outlineVariant,
+                        ),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.SansSerif),
                         trailingIcon = {
-                            IconButton(onClick = { onSearch(state.input) }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Search, contentDescription = "查询")
+                            Row {
+                                if (state.input.isNotEmpty()) {
+                                    IconButton(onClick = { onInput("") }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Default.Clear, contentDescription = "清除输入")
+                                    }
+                                }
+                                IconButton(onClick = submitSearch, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Default.Search, contentDescription = "查询", tint = colors.primary)
+                                }
                             }
                         },
                         shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch(state.input) }),
+                        keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                     )
                     if (state.busy) DictionaryBusyIndicator()
                     if (query.displayQuery.isNotEmpty()) {
@@ -332,27 +377,41 @@ private fun DictionaryLookupPage(
                     if (query.tabs.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("dictionary-tabs"),
+                            modifier = Modifier.fillMaxWidth().selectableGroup().testTag("dictionary-tabs"),
                         ) {
                             items(query.tabs.size, key = { query.tabs[it].dictionaryId }) { index ->
                                 val tab = query.tabs[index]
-                                FilterChip(
-                                    selected = query.selectedDictionaryId == tab.dictionaryId,
-                                    onClick = { onSelectDictionary(tab.dictionaryId) },
-                                    modifier = Modifier.widthIn(max = contentWidth).heightIn(min = 48.dp),
-                                    label = { Text(tab.displayName, modifier = Modifier.padding(vertical = 8.dp), fontSize = 14.sp) },
-                                    leadingIcon = {
-                                        Box(
-                                            Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(
-                                                if (tab.error == null) colors.primary else colors.error,
-                                            ),
-                                        )
-                                    },
+                                val selected = query.selectedDictionaryId == tab.dictionaryId
+                                val tabColor by animateColorAsState(
+                                    if (selected) colors.primaryContainer else colors.surface,
+                                    animationSpec = tween(140), label = "词典选择",
                                 )
+                                Surface(
+                                    selected = selected,
+                                    onClick = { onSelectDictionary(tab.dictionaryId) },
+                                    modifier = Modifier.widthIn(max = contentWidth).heightIn(min = 48.dp)
+                                        .semantics { role = Role.Tab },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = tabColor,
+                                    contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                                    border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (selected) Icon(Icons.Default.Check, null, Modifier.size(18.dp))
+                                        Text(if (tab.error == null) tab.displayName else "${tab.displayName} · 异常", fontSize = 14.sp)
+                                    }
+                                }
                             }
                         }
                     }
-                    if (query.suggestions.isNotEmpty()) {
+                    AnimatedVisibility(
+                        visible = query.suggestions.isNotEmpty(),
+                        enter = fadeIn(tween(120)), exit = fadeOut(tween(90)),
+                    ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("未找到精确结果，试试：", fontSize = 14.sp, color = colors.onSurfaceVariant)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -381,6 +440,8 @@ private fun DictionaryLookupPage(
                     val noDictionaries = state.dictionaries.isEmpty() && !state.busy
                     if (selectedHtml != null && !noDictionaries) {
                         SecureDictionaryWebView(
+                            dictionaryId = selectedResult.dictionaryId,
+                            headword = query.displayQuery,
                             html = selectedHtml,
                             modifier = Modifier.fillMaxSize(),
                             resourceReader = resourceReader,
@@ -399,8 +460,10 @@ private fun DictionaryLookupPage(
                                 noDictionaries -> {
                                     Text("暂无内置词典", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
                                     Text("可在词典管理中导入 MDX 文件夹", fontSize = 16.sp, color = colors.onSurfaceVariant)
-                                    Button(onClick = onManage, modifier = Modifier.heightIn(min = 48.dp)) {
-                                        Text("打开词典管理", fontSize = 14.sp)
+                                    if (presentation == DictionaryPresentation.FULL) {
+                                        Button(onClick = onManage, modifier = Modifier.heightIn(min = 48.dp)) {
+                                            Text("打开词典管理", fontSize = 14.sp)
+                                        }
                                     }
                                 }
                                 selectedError != null -> Text(selectedError, fontSize = 16.sp, color = colors.error)
@@ -460,26 +523,25 @@ private fun DictionaryManagementPage(
                 contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回查询")
-                            }
-                            Text(
-                                "词典管理",
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.onBackground,
-                            )
+                stickyHeader(key = "management-title") {
+                    Row(Modifier.fillMaxWidth().background(colors.background), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回查询")
                         }
                         Text(
-                            "启用的词典按下方顺序显示。拖动把手或使用箭头调整顺序。",
-                            fontSize = 14.sp,
-                            color = colors.onSurfaceVariant,
+                            "词典管理",
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onBackground,
                         )
+                    }
+                }
+                item(key = "header") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("已启用 ${dictionaries.count { it.dictionary.enabled }} / ${dictionaries.size} 本",
+                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         Button(
                             onClick = { launcher.launch(null) },
                             enabled = !busy,
@@ -554,6 +616,7 @@ private fun DictionaryManagementCard(
     val dictionary = item.dictionary
     val colors = MaterialTheme.colorScheme
     var dragDistance by remember(item.dictionary.id) { mutableFloatStateOf(0f) }
+    var showOrder by rememberSaveable(dictionary.id) { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("dictionary-card-${dictionary.id}"),
         shape = RoundedCornerShape(16.dp),
@@ -580,52 +643,66 @@ private fun DictionaryManagementCard(
                 fontSize = 14.sp,
                 color = colors.onSurfaceVariant,
             )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dictionary-enabled-${dictionary.id}")
+                    .toggleable(value = dictionary.enabled, role = Role.Switch,
+                        onValueChange = { onEnabled(dictionary.id, it) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("启用词典", modifier = Modifier.weight(1f), fontSize = 14.sp, color = colors.onSurface)
                 Switch(
                     checked = dictionary.enabled,
-                    onCheckedChange = { onEnabled(dictionary.id, it) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("dictionary-enabled-${dictionary.id}"),
+                    onCheckedChange = null,
                 )
             }
             HorizontalDivider(color = colors.outlineVariant)
-            FlowRow(
-                Modifier.fillMaxWidth().testTag("dictionary-order-${dictionary.id}"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            TextButton(
+                onClick = { showOrder = !showOrder },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .semantics { stateDescription = if (showOrder) "已展开" else "已收起" },
             ) {
-                Text("结果顺序", modifier = Modifier.align(Alignment.CenterVertically), fontSize = 14.sp, color = colors.onSurfaceVariant)
-                Row {
-                    IconButton(
-                        onClick = { onMove(index, index - 1) },
-                        enabled = index > 0,
-                        modifier = Modifier.size(48.dp),
-                    ) { Icon(Icons.Default.ArrowUpward, contentDescription = "上移") }
-                    IconButton(
-                        onClick = { onMove(index, index + 1) },
-                        enabled = index < count - 1,
-                        modifier = Modifier.size(48.dp),
-                    ) { Icon(Icons.Default.ArrowDownward, contentDescription = "下移") }
-                    Box(
-                        modifier = Modifier.size(48.dp).pointerInput(index, count) {
-                            detectDragGestures(
-                                onDragEnd = { dragDistance = 0f },
-                                onDragCancel = { dragDistance = 0f },
-                            ) { change, drag ->
-                                change.consume()
-                                dragDistance += drag.y
-                                if (dragDistance > 42f && index < count - 1) {
-                                    onMove(index, index + 1)
-                                    dragDistance = 0f
-                                } else if (dragDistance < -42f && index > 0) {
-                                    onMove(index, index - 1)
-                                    dragDistance = 0f
+                Text("调整顺序", modifier = Modifier.weight(1f))
+                Icon(if (showOrder) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+            }
+            AnimatedVisibility(visible = showOrder, enter = fadeIn(tween(120)), exit = fadeOut(tween(90))) {
+                FlowRow(
+                    Modifier.fillMaxWidth().testTag("dictionary-order-${dictionary.id}"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("结果顺序", modifier = Modifier.align(Alignment.CenterVertically), fontSize = 14.sp, color = colors.onSurfaceVariant)
+                    Row {
+                        IconButton(
+                            onClick = { onMove(index, index - 1) },
+                            enabled = index > 0,
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.Default.ArrowUpward, contentDescription = "上移") }
+                        IconButton(
+                            onClick = { onMove(index, index + 1) },
+                            enabled = index < count - 1,
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.Default.ArrowDownward, contentDescription = "下移") }
+                        Box(
+                            modifier = Modifier.size(48.dp).pointerInput(index, count) {
+                                detectDragGestures(
+                                    onDragEnd = { dragDistance = 0f },
+                                    onDragCancel = { dragDistance = 0f },
+                                ) { change, drag ->
+                                    change.consume()
+                                    dragDistance += drag.y
+                                    if (dragDistance > 42f && index < count - 1) {
+                                        onMove(index, index + 1)
+                                        dragDistance = 0f
+                                    } else if (dragDistance < -42f && index > 0) {
+                                        onMove(index, index - 1)
+                                        dragDistance = 0f
+                                    }
                                 }
-                            }
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Default.DragHandle, contentDescription = "拖动排序", tint = colors.primary)
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.DragHandle, contentDescription = "拖动排序", tint = colors.primary)
+                        }
                     }
                 }
             }

@@ -52,6 +52,23 @@ class DictionaryQueryCoordinatorTest {
     }
 
     @Test
+    fun managementRefreshKeepsSelectionAcrossReorderAndFallsBackWhenDisabled() = runBlocking {
+        var enabled = listOf(dictionary("first", 0), dictionary("second", 1))
+        val coordinator = DictionaryQueryCoordinator(
+            enabledProvider = { enabled },
+            engineOpener = { FakeEngine(entries = mapOf("word" to it.dictionary.id)) },
+        )
+        coordinator.use {
+            assertEquals("first", it.query("word").selectedDictionaryId)
+            val selected = it.selectDictionary("second").selectedDictionaryId
+            enabled = listOf(dictionary("extra", 0), dictionary("second", 1), dictionary("first", 2))
+            assertEquals("second", it.query("word", selected).selectedResult?.html)
+            enabled = enabled.filterNot { entry -> entry.dictionary.id == selected }
+            assertEquals("extra", it.query("word", selected).selectedResult?.html)
+        }
+    }
+
+    @Test
     fun deduplicatesPrefixSuggestionsAcrossDictionaries() = runBlocking {
         val coordinator = DictionaryQueryCoordinator(
             enabledProvider = { listOf(dictionary("one", 0), dictionary("two", 1)) },

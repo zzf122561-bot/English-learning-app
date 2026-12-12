@@ -141,10 +141,17 @@ internal class DictionaryViewModel(
 
     fun submitQuery(value: String = mutableState.value.input) {
         mutableState.value = mutableState.value.copy(input = value)
+        runQuery(value)
+    }
+
+    private var submittedQuery = ""
+
+    private fun runQuery(value: String, preferredDictionary: String? = null) {
+        submittedQuery = value
         queryJob?.cancel()
         queryJob = viewModelScope.launch {
             try {
-                val snapshot = withContext(ioDispatcher) { queryCoordinator.query(value) }
+                val snapshot = withContext(ioDispatcher) { queryCoordinator.query(value, preferredDictionary) }
                 snapshot.tabs.filter { it.error != null }.forEach { tab ->
                     withContext(ioDispatcher) {
                         repository.setRuntimeStatus(tab.dictionaryId, DictionaryStatus.ERROR)
@@ -168,8 +175,12 @@ internal class DictionaryViewModel(
     fun readSelectedResource(path: String): MdictResource? = queryCoordinator.readSelectedResource(path)
 
     fun showManagement(show: Boolean) {
+        if (show == mutableState.value.managing) return
         mutableState.value = mutableState.value.copy(managing = show)
-        if (!show && mutableState.value.input.isNotBlank()) submitQuery()
+        if (!show && submittedQuery.isNotBlank()) {
+            val shown = mutableState.value.query
+            runQuery(submittedQuery, shown.selectedDictionaryId.takeIf { shown.displayQuery == submittedQuery.trim() })
+        }
     }
 
     fun reportMessage(message: String) {
