@@ -8,7 +8,8 @@ $receipt = Get-Content -Raw -LiteralPath (Join-Path $repo '_manager/local/build-
 if (!$receipt.clean -or (git status --porcelain) -or (git rev-parse HEAD).Trim() -ne $receipt.sourceCommit) { throw 'Require matching clean build receipt and source checkout' }
 $apk = Join-Path $repo 'app/build/outputs/apk/release/app-release.apk'
 if ($receipt.apkPath -ne $apk -or (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash -ne $receipt.apkSha256) { throw 'APK does not match receipt' }
-$version = '2.0.0'
+$version = '2.1.0'
+$versionCode = 11
 $stem = 'saber-v{0}-test.{1:D3}-{2}' -f $version,$TestNumber,$receipt.sourceCommit.Substring(0,7)
 $archive = Join-Path $repo ("_manager/artifacts/app/v$version/test.{0:D3}" -f $TestNumber)
 $release = Join-Path $repo ("_manager/releases/app/v$version/test.{0:D3}" -f $TestNumber)
@@ -23,7 +24,8 @@ if (!($signature -match "certificate SHA-256 digest: $expectedCert") -or !($sign
 & (Join-Path $toolsDir 'zipalign.exe') -c -P 16 4 $apk
 if ($LASTEXITCODE -ne 0) { throw 'APK ZIP alignment failure' }
 $badging = & (Join-Path $toolsDir 'aapt2.exe') dump badging $apk
-if ($LASTEXITCODE -ne 0 -or !($badging -match "package: name='com.xuesui.englishapp' versionCode='10' versionName='2.0.0'") -or !($badging -match "minSdkVersion:'29'|sdkVersion:'29'")) { throw 'Package/version/minSdk mismatch' }
+$expectedPackage = [regex]::Escape("package: name='com.xuesui.englishapp' versionCode='$versionCode' versionName='$version'")
+if ($LASTEXITCODE -ne 0 -or !($badging -match $expectedPackage) -or !($badging -match "minSdkVersion:'29'|sdkVersion:'29'")) { throw 'Package/version/minSdk mismatch' }
 if (!($badging -match "^application-label:'saber'$")) { throw 'Incorrect App label' }
 $permitted = @('android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','com.xuesui.englishapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK','android.permission.POST_NOTIFICATIONS','android.permission.WAKE_LOCK')
 $permissions = @($badging | Where-Object { $_ -match '^uses-permission:' } | ForEach-Object {
@@ -81,7 +83,30 @@ try {
     $native = @($zip.Entries | Where-Object { $_.FullName -like 'lib/*/*.so' } | ForEach-Object { $_.FullName })
     if ($native | Where-Object { $_ -notmatch '^lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/libandroidx\.graphics\.path\.so$' }) { throw 'Unexpected native library; no inference JNI is allowed' }
 } finally { $zip.Dispose() }
-$result = [ordered]@{sourceCommit=$receipt.sourceCommit;buildCompletedUtc=$receipt.completedUtc;archivedUtc=[DateTime]::UtcNow.ToString('o');filename="$stem.apk";sizeBytes=(Get-Item -LiteralPath $apk).Length;sha256=$receipt.apkSha256;package='com.xuesui.englishapp';applicationLabel='saber';versionName=$version;versionCode=10;minSdk=29;features=@{wordMemory='0.8.0';dictionary='0.3.0';media='0.1.0';contracts='1'};signature=$signature;permissions=$permissions;services=$services;dictionaryManifest=$dictionaryManifest;verifiedEntries=$checks;nativeLibraries=$native;generationRuntime='absent';zip16KiB='passed';buildTasks=$receipt.tasks;deviceAcceptance='pending user overwrite install: old study/dictionary data, package import/update, playback and upgrade cleanup'}
+$result = [ordered]@{
+    sourceCommit=$receipt.sourceCommit
+    buildCompletedUtc=$receipt.completedUtc
+    archivedUtc=[DateTime]::UtcNow.ToString('o')
+    filename="$stem.apk"
+    sizeBytes=(Get-Item -LiteralPath $apk).Length
+    sha256=$receipt.apkSha256
+    package='com.xuesui.englishapp'
+    applicationLabel='saber'
+    versionName=$version
+    versionCode=$versionCode
+    minSdk=29
+    features=@{wordMemory='0.9.0';dictionary='0.4.0';media='0.2.0';contracts='1'}
+    signature=$signature
+    permissions=$permissions
+    services=$services
+    dictionaryManifest=$dictionaryManifest
+    verifiedEntries=$checks
+    nativeLibraries=$native
+    generationRuntime='absent'
+    zip16KiB='passed'
+    buildTasks=$receipt.tasks
+    deviceAcceptance='pending Android 2.0.0 upgrade, cards/ratings/import, animated navigation, lookup return and media controls'
+}
 New-Item -ItemType Directory -Force $archive,$release | Out-Null
 [IO.File]::Copy($apk,(Join-Path $archive "$stem.apk"),$false)
 $result | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $release 'ARTIFACT.json') -Encoding utf8NoBOM

@@ -1,9 +1,11 @@
 package com.xuesui.englishapp
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -14,10 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val SaberColors = lightColorScheme(
-    primary = Color(0xFF315DA8),
+    primary = Color(0xFF006C69),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8EFFB),
-    onPrimaryContainer = Color(0xFF183B73),
+    primaryContainer = Color(0xFFCCEFE9),
+    onPrimaryContainer = Color(0xFF034946),
     secondary = Color(0xFF5F6D80),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFEDF1F6),
@@ -26,13 +28,13 @@ private val SaberColors = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFE3F1EB),
     onTertiaryContainer = Color(0xFF264C41),
-    background = Color(0xFFF5F7FB),
-    onBackground = Color(0xFF16243B),
+    background = Color(0xFFF2F6F8),
+    onBackground = Color(0xFF172D3A),
     surface = Color.White,
     onSurface = Color(0xFF16243B),
     surfaceVariant = Color(0xFFEDF1F7),
     onSurfaceVariant = Color(0xFF5F6D80),
-    surfaceTint = Color(0xFF315DA8),
+    surfaceTint = Color(0xFF006C69),
     surfaceBright = Color(0xFFFAFCFF),
     surfaceDim = Color(0xFFD9E1ED),
     surfaceContainerLowest = Color.White,
@@ -44,12 +46,46 @@ private val SaberColors = lightColorScheme(
     outlineVariant = Color(0xFFDDE3EC),
     inverseSurface = Color(0xFF243248),
     inverseOnSurface = Color(0xFFEFF3FA),
-    inversePrimary = Color(0xFFAEC6F4),
+    inversePrimary = Color(0xFF82D6CB),
     error = Color(0xFFB3261E),
     onError = Color.White,
     errorContainer = Color(0xFFFCE8E6),
     onErrorContainer = Color(0xFF7B211B),
     scrim = Color.Black,
+)
+
+private val SaberNight = darkColorScheme(
+    primary = Color(0xFF84D8CE),
+    onPrimary = Color(0xFF003735),
+    primaryContainer = Color(0xFF174C4A),
+    onPrimaryContainer = Color(0xFFC9F3EB),
+    secondary = Color(0xFFB2C7D5),
+    onSecondary = Color(0xFF1B3240),
+    secondaryContainer = Color(0xFF2E4350),
+    onSecondaryContainer = Color(0xFFD8EAF6),
+    tertiary = Color(0xFFE2C38C),
+    onTertiary = Color(0xFF3D2D10),
+    tertiaryContainer = Color(0xFF554025),
+    onTertiaryContainer = Color(0xFFF9E2B7),
+    background = Color(0xFF101A22),
+    onBackground = Color(0xFFE2EBF1),
+    surface = Color(0xFF14212A),
+    onSurface = Color(0xFFE2EBF1),
+    surfaceVariant = Color(0xFF26353F),
+    onSurfaceVariant = Color(0xFFB6C7CE),
+    surfaceTint = Color(0xFF84D8CE),
+    surfaceBright = Color(0xFF32434D),
+    surfaceDim = Color(0xFF101A22),
+    surfaceContainerLowest = Color(0xFF0C151C),
+    surfaceContainerLow = Color(0xFF17242D),
+    surfaceContainer = Color(0xFF1D2C35),
+    surfaceContainerHigh = Color(0xFF263640),
+    surfaceContainerHighest = Color(0xFF30414C),
+    outline = Color(0xFF80939C),
+    outlineVariant = Color(0xFF3B505A),
+    inverseSurface = Color(0xFFE2EBF1),
+    inverseOnSurface = Color(0xFF23343E),
+    inversePrimary = Color(0xFF006C69),
 )
 
 private val SaberTypography = Typography(
@@ -111,7 +147,7 @@ private val SaberShapes = Shapes(
 @Composable
 internal fun SaberTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = SaberColors,
+        colorScheme = if (isSystemInDarkTheme()) SaberNight else SaberColors,
         typography = SaberTypography,
         shapes = SaberShapes,
         content = content,

@@ -9,7 +9,7 @@
         android:roundIcon="@mipmap/ic_launcher_saber"
         android:label="saber"
         android:supportsRtl="true"
-        android:theme="@style/Theme.WordMemory">
+        android:theme="@style/Theme.Saber">
         <activity
             android:name=".MainActivity"
             android:exported="true">

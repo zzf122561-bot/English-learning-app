@@ -9,6 +9,20 @@ class InlineReadingRequestTest {
     private fun request(doc: String = "word-memory:1", title: String = "Book", text: List<String> = paragraphs,
         index: Int? = null, sentence: String? = null) = createInlineReadingRequest(doc, title, text, index, sentence)
 
+    @Test fun paragraphButtonOnlyReadsTheRequestedParagraph() {
+        val article = object : AbstractList<String>() {
+            override val size = 118
+            override fun get(index: Int): String {
+                check(index == 42) { "A paragraph button inspected an unrelated row" }
+                return "A sentence to play."
+            }
+        }
+        assertTrue(canPlayReadingSelection("word-memory:7", article, 42))
+        assertFalse(canPlayReadingSelection("word-memory:7", article, 118))
+        assertFalse(canPlayReadingSelection("", article, 42))
+        assertFalse(canPlayReadingSelection("word-memory:7", listOf("  "), null))
+    }
+
     @Test fun directPlaybackMapsToolbarAndParagraphWithoutSentenceSelection() {
         val full = createPlaybackReadingRequest("word-memory:1", "Book", paragraphs, null)!!
         val first = createPlaybackReadingRequest("word-memory:1", "Book", paragraphs, 0)!!

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Saber" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101A22</item>
+        <item name="android:colorAccent">#84D8CE</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

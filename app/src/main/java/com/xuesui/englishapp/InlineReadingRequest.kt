@@ -3,6 +3,13 @@ package com.xuesui.englishapp
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
+private fun validDocumentId(id: String): Boolean =
+    id.isNotBlank() && id.length <= 1024 && '\u0000' !in id
+
+/** A row only needs its own text to show a play button; hashing an entire article stalls scrolling. */
+internal fun canPlayReadingSelection(documentId: String, paragraphs: List<String>, index: Int?): Boolean =
+    validDocumentId(documentId) && hasReadingText(paragraphs, index)
+
 /** Host-only selection validation; has no model or generation runtime dependency. */
 internal data class PlaybackReadingRequest(
     val requestId: String,
@@ -22,7 +29,7 @@ internal fun createInlineReadingRequest(
     paragraphIndex: Int?,
     sentenceText: String?,
 ): PlaybackReadingRequest? {
-    if (documentId.isBlank() || documentId.length > 1024 || '\u0000' in documentId) return null
+    if (!validDocumentId(documentId)) return null
     val route = createReadingRoute("inline", title, paragraphs, paragraphIndex, sentenceText) ?: return null
     val digest = MessageDigest.getInstance("SHA-256")
     // Length framing distinguishes paragraph boundaries and literal delimiters in user text.

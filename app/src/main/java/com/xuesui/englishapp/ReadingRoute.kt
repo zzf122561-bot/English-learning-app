@@ -16,6 +16,10 @@ internal data class ReadingRoute(
 internal fun closeReadingRoute(current: ReadingRoute?, closingRequestId: String): ReadingRoute? =
     if (current?.requestId == closingRequestId) null else current
 
+internal fun hasReadingText(paragraphs: List<String>, index: Int?): Boolean =
+    if (index == null) paragraphs.any { it.isNotBlank() }
+    else paragraphs.getOrNull(index)?.isNotBlank() == true
+
 internal fun createReadingRoute(
     requestId: String,
     title: String,
@@ -23,9 +27,8 @@ internal fun createReadingRoute(
     paragraphIndex: Int?,
     sentenceText: String?,
 ): ReadingRoute? {
-    if (requestId.isBlank() || englishParagraphs.isEmpty() || englishParagraphs.all { it.isBlank() }) return null
+    if (requestId.isBlank() || !hasReadingText(englishParagraphs, paragraphIndex)) return null
     if (paragraphIndex == null && sentenceText != null) return null
-    if (paragraphIndex != null && (paragraphIndex !in englishParagraphs.indices || englishParagraphs[paragraphIndex].isBlank())) return null
     if (sentenceText != null && (sentenceText.isBlank() || !englishParagraphs[paragraphIndex!!].contains(sentenceText))) return null
     val scope = when {
         sentenceText != null -> ReadingScope.SENTENCE

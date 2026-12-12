@@ -1,5 +1,8 @@
 package com.xuesui.englishapp
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +27,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
@@ -35,16 +43,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.xuesui.englishapp.dictionary.DictionaryFeature
 import com.xuesui.englishapp.dictionary.DictionaryPresentation
 import com.xuesui.englishapp.feature.WordMemoryFeature
+import com.xuesui.englishapp.feature.WordCardsFeature
 import com.xuesui.englishapp.media.MediaMiniPlayer
 import com.xuesui.englishapp.media.MediaPlayButton
 
-private enum class MainSection {
-    WORD_MEMORY,
-    DICTIONARY,
+private enum class MainSection(val label: String, val icon: ImageVector, val activeIcon: ImageVector) {
+    WORD_MEMORY("学习", Icons.Outlined.School, Icons.Filled.School),
+    WORD_CARDS("记忆卡", Icons.Outlined.Style, Icons.Filled.Style),
+    DICTIONARY("词典", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
 }
 
 @Composable
@@ -83,38 +96,13 @@ internal fun EnglishAppShell() {
                     bottomBar = {
                         Column {
                             MediaMiniPlayer()
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                val itemColors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                NavigationBarItem(
-                                    selected = selectedSection == MainSection.WORD_MEMORY,
-                                    onClick = { selectedSectionName = MainSection.WORD_MEMORY.name },
-                                    icon = { Icon(Icons.Default.School, contentDescription = null) },
-                                    label = { Text("学习") },
-                                    colors = itemColors,
-                                )
-                                NavigationBarItem(
-                                    selected = selectedSection == MainSection.DICTIONARY,
-                                    onClick = { selectedSectionName = MainSection.DICTIONARY.name },
-                                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
-                                    label = { Text("词典") },
-                                    colors = itemColors,
-                                )
-                            }
+                            SectionBar(selectedSection) { selectedSectionName = it.name }
                         }
                     },
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { padding ->
-                    Box(
+                    SectionEntrance(
+                        selectedSection,
                         Modifier
                             .fillMaxSize()
                             .padding(padding)
@@ -126,11 +114,8 @@ internal fun EnglishAppShell() {
                                     onLookupRequested = { word ->
                                         if (word.isNotEmpty()) quickLookupQuery = word
                                     },
-                                    playbackControl = { documentId, title, paragraphs, index ->
-                                        val request = remember(documentId, title, paragraphs, index) {
-                                            createPlaybackReadingRequest(documentId, title, paragraphs, index)
-                                        }
-                                        if (request != null) {
+                                    playbackControl = { documentId, _, paragraphs, index ->
+                                        if (canPlayReadingSelection(documentId, paragraphs, index)) {
                                             MediaPlayButton(documentId = documentId, paragraphIndex = index, documents = imports.documents)
                                         } else {
                                             Text("当前播放范围无效。")
@@ -143,6 +128,7 @@ internal fun EnglishAppShell() {
                                 MainSection.DICTIONARY -> DictionaryFeature(
                                     presentation = DictionaryPresentation.FULL,
                                 )
+                                MainSection.WORD_CARDS -> WordCardsFeature()
                             }
                         }
                     }
@@ -161,4 +147,46 @@ internal fun EnglishAppShell() {
             }
         }
     }
+}
+
+@Composable
+private fun SectionBar(current: MainSection, select: (MainSection) -> Unit) {
+    val palette = MaterialTheme.colorScheme
+    HorizontalDivider(color = palette.outlineVariant)
+    NavigationBar(
+        containerColor = palette.surface,
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets(0, 0, 0, 0),
+    ) {
+        val colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = palette.onPrimaryContainer,
+            selectedTextColor = palette.primary,
+            indicatorColor = palette.primaryContainer,
+            unselectedIconColor = palette.onSurfaceVariant,
+            unselectedTextColor = palette.onSurfaceVariant,
+        )
+        for (section in MainSection.entries) {
+            val active = current == section
+            NavigationBarItem(
+                modifier = Modifier.testTag("section-${section.name}"),
+                selected = active,
+                onClick = { select(section) },
+                icon = { Icon(if (active) section.activeIcon else section.icon, contentDescription = null) },
+                label = { Text(section.label) },
+                colors = colors,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionEntrance(section: MainSection, modifier: Modifier, content: @Composable () -> Unit) {
+    // Animate only the incoming content so old WebViews, file pickers and back handlers
+    // leave composition immediately. SaveableStateHolder owns each tab's state.
+    val entrance = remember(section) { Animatable(0f) }
+    LaunchedEffect(entrance) { entrance.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
+    Box(modifier.graphicsLayer {
+        alpha = 0.84f + 0.16f * entrance.value
+        translationY = 8.dp.toPx() * (1f - entrance.value)
+    }) { content() }
 }
