@@ -111,6 +111,24 @@ class Library:
             rows = con.execute("SELECT * FROM articles ORDER BY imported_at DESC,id").fetchall()
             return [dict(r) for r in rows if not query or query.casefold() in (r["title"] + r["document"]).casefold()]
 
+    def article_summaries(self, query="", cancelled=None):
+        needle = query.casefold()
+        sql = """SELECT a.id, a.title, json_array_length(a.document, '$.paragraphs') AS total,
+                 (SELECT COUNT(*) FROM audio WHERE article_id=a.id) AS available
+                 FROM articles a"""
+        with self.connection() as con:
+            if needle:
+                # Keep the original Unicode casefold semantics, including matches in word IDs.
+                con.create_function("matches", 2, lambda title, doc: needle in (title + doc).casefold())
+                sql += " WHERE matches(a.title,a.document)"
+            if cancelled:
+                con.set_progress_handler(cancelled.is_set, 100)
+            return [dict(row) for row in con.execute(sql + " ORDER BY a.imported_at DESC,a.id")]
+
+    def audio_indexes(self, identity):
+        with self.connection() as con:
+            return {r[0] for r in con.execute("SELECT paragraph_index FROM audio WHERE article_id=?", (identity,))}
+
     def document(self, identity: str) -> dict:
         with self.connection() as con:
             r = con.execute("SELECT document FROM articles WHERE id=?", (identity,)).fetchone()
@@ -161,10 +179,19 @@ class Library:
 
     def jobs(self) -> list[dict]:
         with self.connection() as con:
-            return [dict(r) for r in con.execute("""SELECT j.*,a.title,
-              (SELECT COUNT(*) FROM tasks t WHERE t.job_id=j.id) AS total,
-              (SELECT COUNT(*) FROM tasks t WHERE t.job_id=j.id AND t.state='completed') AS completed
-              FROM jobs j JOIN articles a ON a.id=j.article_id ORDER BY j.created_at DESC,j.id""")]
+            return [dict(r) for r in con.execute("""SELECT j.*,a.title,COUNT(t.job_id) AS total,
+              COUNT(*) FILTER (WHERE t.state='completed') AS completed
+              FROM jobs j JOIN articles a ON a.id=j.article_id LEFT JOIN tasks t ON t.job_id=j.id
+              GROUP BY j.id ORDER BY j.created_at DESC,j.id""")]
+
+    def has_work(self):
+        with self.connection() as con:
+            return con.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone() is not None
+
+    def task_progress(self, job_id):
+        with self.connection() as con:
+            return [dict(r) for r in con.execute("""SELECT paragraph_index,state,attempts,error
+                FROM tasks WHERE job_id=? ORDER BY paragraph_index""", (job_id,))]
 
     def task_rows(self, job_id: str) -> list[dict]:
         with self.connection() as con:

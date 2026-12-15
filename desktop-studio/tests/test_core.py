@@ -284,6 +284,31 @@ def test_complete_package(library, source_docx, config, tmp_path):
     assert len(manifest["paragraphs"]) == 2
 
 
+def test_streamed_wav_hash_includes_odd_padding_and_trailing_chunks(library, source_docx, config, tmp_path):
+    identity = complete(library, source_docx, config)
+    path = library.path(library.audio(identity)[0]["relative_path"])
+    wav = path.read_bytes()
+    extra = b"JUNK" + struct.pack("<I", 3) + b"abc\x00"
+    body = wav[8:12] + extra + wav[12:] + extra
+    path.write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+    dest = tmp_path / "odd.zip"
+    manifest = export_package(library, identity, dest)
+    compressed = tmp_path / "deflated.zip"
+    with zipfile.ZipFile(dest) as source, zipfile.ZipFile(compressed, "w", zipfile.ZIP_DEFLATED) as target:
+        for name in source.namelist():
+            target.writestr(name, source.read(name))
+    assert validate_package(compressed, tmp_path / "check") == manifest
+    damaged = tmp_path / "damaged-padding.zip"
+    with zipfile.ZipFile(dest) as source, zipfile.ZipFile(damaged, "w") as target:
+        for name in source.namelist():
+            raw = source.read(name)
+            if name == "audio/000001.wav":
+                raw = raw[:-1] + b"!"
+            target.writestr(name, raw)
+    with pytest.raises(StudioError, match="哈希"):
+        validate_package(damaged, tmp_path / "check")
+
+
 def test_incomplete_or_mixed_package(library, source_docx, config, tmp_path):
     identity, _ = library.import_docx(source_docx)
     with pytest.raises(StudioError):
