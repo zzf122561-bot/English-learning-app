@@ -132,7 +132,7 @@ class GuideDoc(BaseDocTemplate):
         super().__init__(str(output), pagesize=A4, leftMargin=MARGIN,
                          rightMargin=MARGIN, topMargin=67, bottomMargin=49,
                          title="saber Studio Windows 管理客户端详细使用教程",
-                         author="saber 项目总控", subject="Studio 0.1.0 / saber 2.0.0",
+                         author="saber 项目总控", subject="Studio 0.1.0 Setup.002 / saber 2.0.0 and 2.1.0",
                          pageCompression=1, **kwargs)
         frame = Frame(MARGIN, 49, CONTENT_W, H - 116, leftPadding=0,
                       rightPadding=0, topPadding=0, bottomPadding=0, id="content")
@@ -170,7 +170,7 @@ class GuideDoc(BaseDocTemplate):
         c.line(MARGIN, 35, W - MARGIN, 35)
         c.setFillColor(MUTED)
         c.setFont("Guide", 7.5)
-        c.drawString(MARGIN, 21, "Studio 0.1.0  /  saber 2.0.0  ·  2026-11-17")
+        c.drawString(MARGIN, 21, "Studio 0.1.0  /  Setup.002  ·  2026-12-15")
         c.setFont("GuideBold", 8)
         c.drawRightString(W - MARGIN, 21, f"{doc.page:02d}")
         c.restoreState()

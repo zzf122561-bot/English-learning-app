@@ -2,9 +2,9 @@
 
 Windows 管理客户端 · 详细使用教程
 
-适用版本：Studio 0.1.0 / 手机 saber 2.0.0
+适用版本：Studio 0.1.0 / 手机 saber 2.0.0 与 2.1.0 候选
 
-编写日期：2026-11-17
+编写日期：2026-12-15
 
 让电脑完成制作，让手机专注学习。
 
@@ -61,7 +61,7 @@ Windows 管理客户端 · 详细使用教程
 双击下面的安装包。它包含程序、Python运行库、Kokoro模型、Heart音色和教程，安装过程不需要在线下载模型。
 
 ```text
-D:\Codex_Project\Codex_EnglishApp\handoff\installers\SaberStudio-0.1.0-Setup.001-x64.exe
+D:\Codex_Project\Codex_EnglishApp\handoff\installers\SaberStudio-0.1.0-Setup.002-x64.exe
 ```
 
 1. 阅读安装说明，点击“下一步”。
@@ -193,7 +193,7 @@ D:\Codex_Project\Codex_EnglishApp\handoff\installers\SaberStudio-0.1.0-Setup.001
 
 图：勾选栏用于导出选择；点击某一行用于修改该词释义。截图为隔离样例。
 
-搜索框可填编号、英文或中文释义，然后按 Enter 或“查询 / 刷新”。下拉框变化会重新查询；文章列表没有更新时点“刷新文章筛选”。多个筛选条件会一起生效。
+输入编号、英文或中文释义，停顿片刻会自动搜索。也可按 Enter 或“查询 / 刷新”。下拉框变化会重新查询；文章列表没有更新时点“刷新文章筛选”。多个筛选条件会一起生效。
 
 | 条件 | 含义 |
 |---|---|
@@ -284,7 +284,7 @@ explore<Tab>探索
 
 - Excel 包含“词条总表”和“逐篇使用明细”两张表，可查编号、词、释义、次数与关联文章。
 - CSV 会写主明细和一个 `文件名-逐篇使用明细.csv`，采用适合 Excel 打开的 UTF-8 编码。
-- 每次导出另有 `.selection.json`，保存当时的字段快照、选择与顺序；卡片还记录随机种子。建议把它与对应成品放在一起，便于以后找回这次导出范围。
+- 导出的 `.selection.json` 保存选词和顺序，卡片还记录随机种子。传到手机后，在 saber 2.1 的“记忆卡”页点“导入 Studio 选词”，选中这个文件即可练习。
 
 打印 PDF 时先预览，通常选“实际大小 / 100%”，并确认打印机可打印边距。较大的答案集会增加页数；先用少量词试印一页。
 
@@ -431,7 +431,7 @@ D:\Codex_Project\Codex_EnglishApp\handoff
 **Windows EXE 安装包（可选程序安装位置）**
 
 ```text
-D:\Codex_Project\Codex_EnglishApp\handoff\installers\SaberStudio-0.1.0-Setup.001-x64.exe
+D:\Codex_Project\Codex_EnglishApp\handoff\installers\SaberStudio-0.1.0-Setup.002-x64.exe
 ```
 
 **已生成好的完整长文学习包**
@@ -444,6 +444,12 @@ D:\Codex_Project\Codex_EnglishApp\_manager\artifacts\studio\v0.1.0\test.001\samp
 
 ```text
 D:\Codex_Project\Codex_EnglishApp\_manager\artifacts\app\v2.0.0\test.001\saber-v2.0.0-test.001-4691ae1.apk
+```
+
+**手机 2.1.0 测试包（待真机验收）**
+
+```text
+D:\Codex_Project\Codex_EnglishApp\_manager\artifacts\app\v2.1.0\test.002\saber-v2.1.0-test.002-604a227.apk
 ```
 
 ## 本教程的依据与维护
