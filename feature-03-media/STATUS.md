@@ -1,5 +1,25 @@
 # 当前状态
 
+**2026-12-15 · feature-03-media 0.2.1 · ready_for_integration**。本工作区 0.2.0 后的媒体模块差异。导入、恢复、存储布局和公开接口不变，无数据库迁移或依赖变更。播放只锁定已安装的不可变版本，按段在 Media3 数据源打开前核对清单版本、段落身份、长度、WAV 和 SHA-256。主动预备仅提前绑定下一段、读取 WAV 头，不复用校验成功的文件哈希。切换取消旧准备，最后一个打开操作退出后才允许回收。进度流只供播放条、唱片与时间轴使用，定时刷新只在播放时运行。
+
+### 同负载基线与复测
+
+使用授权 118 段真实样包，临时安装，fake gateway，Windows JDK 17 离线 JVM。每组先预热 3 次，再测 20 次，中位数取第 10、11 项均值，P95 取第 19 项。单段按固定顺序分散取样，全文取首段。计时范围为取得文章和版本至可打开目标 WAV（旧版 acquire，新版 acquire + verify）。WAV 数量和字节按实际校验路径及对应文件长度累计，不含头部额外读取。无正文输出。
+
+| 负载 | 中位数 ms 旧 → 新 | P95 ms 旧 → 新 | WAV 校验次数 旧 → 新 | WAV 哈希字节 旧 → 新 |
+| --- | ---: | ---: | ---: | ---: |
+| 单段 | 273.603 → 24.410 | 324.813 → 28.954 | 2360 → 20 | 3187255840 → 27040480 |
+| 全文首段 | 253.587 → 18.526 | 274.648 → 22.775 | 2360 → 20 | 3187255840 → 25992880 |
+
+执行 `:feature-03-media:testDebugUnitTest` 按类筛选，另执行 `:feature-03-media:compileDebugAndroidTestKotlin`，均使用 `--offline --configure-on-demand --no-daemon --no-configuration-cache --max-workers=2`。仅样包测试显式设置 `SABER_MEDIA_BENCHMARK=118`。日志位于模块 `build/reports/`。
+
+- `media-020-before.log` 保存改动前 PlaybackPerformanceTest 基线。新版 `media-021-after.log` 对应 PlaybackPerformanceTest 1 项、MediaStoreTest 19 项与 PlaybackQueueTest 7 项。
+- `media-021-switch.log` 对应 PlaybackRevisionTest 5 项，覆盖 118 段、30 次快切准备、取消与引用释放、预备后同大小音频损坏、格式与文件缺失、文章与版本错配、打开时并发替换。新版累计 32 项通过，0 失败、0 错误、0 跳过。最终 Android 测试源码编译通过。
+
+未执行设备测试。以上耗时不含实际数据库、Media3 构建列表、后续自动缓冲、解码和出声。Media3 每次重新打开文件都会再校验，已缓冲数据不重复读取。请总控在集成后验证实际首响、连续播放、损坏段切入、暂停与空闲回调、快速切换和通知锁屏。本轮未制作交付包。
+
+## 0.2.0 历史交接
+
 **2026-12-12 · Android 2.1 / feature-03-media 0.2.0 · ready_for_integration**。对应总控下发的 `841d085` 后本工作区媒体模块差异。总控可直接沿用 `MediaMiniPlayer()`、`MediaPlayButton(...)` 和原服务接线。播放器继续使用 Media3 1.11.1，新增 Compose 动画和 Android UI 测试依赖使用工程已有 BOM。学习包协议、存储、数据库及权限没有变更。
 
 播放条随选曲出现，沉浸听读页支持当前段定位、队列选段、译文显隐、倍速和段内进度调节。进度提交前核对 Media3 当前条目标识和 seek 能力，切段、音频更新及暂停状态均由现有播放器管理。

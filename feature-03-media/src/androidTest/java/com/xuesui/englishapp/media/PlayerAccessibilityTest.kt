@@ -20,11 +20,12 @@ class PlayerAccessibilityTest {
         val document = PackageFormat.document(PackageFixtures.documentJson(count = 3).toByteArray())
         val selection = AudioSelection("d", document, "rev", (0..2).map { File("synthetic-$it.wav") }, List(3) { 48000L })
         var snapshot by mutableStateOf(MediaPlaybackState())
+        val progress = mutableStateOf(PlaybackProgress())
         var seek: Pair<Long, String?>? = null
         var stopCalls = 0
         ui.setContent {
             MaterialTheme {
-                PlayerPanel(snapshot,
+                PlayerPanel(snapshot, progress,
                     onToggle = { snapshot = snapshot.copy(phase = MediaPhase.PAUSED, desired = false) },
                     onAdjacent = { direction -> snapshot = snapshot.copy(paragraph = (snapshot.paragraph ?: 0) + direction) },
                     onSeek = { position, id -> seek = position to id },
@@ -36,8 +37,8 @@ class PlayerAccessibilityTest {
         ui.onNodeWithText(document.title).assertDoesNotExist()
         ui.runOnIdle {
             snapshot = MediaPlaybackState(phase = MediaPhase.PLAYING, documentId = "d", paragraph = 0,
-                indexes = listOf(0, 1, 2), desired = true, position = 1000, duration = 2000,
-                seekableMediaId = "rev:0", selection = selection)
+                indexes = listOf(0, 1, 2), desired = true, selection = selection)
+            progress.value = PlaybackProgress(1000, 2000, "rev:0")
         }
         ui.onNodeWithContentDescription("暂停播放").performClick()
         ui.onNodeWithContentDescription("继续播放").assertExists()

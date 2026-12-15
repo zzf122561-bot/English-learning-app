@@ -47,6 +47,7 @@ fun MediaMiniPlayer(modifier: Modifier = Modifier) {
     val state by runtime.state.collectAsStateWithLifecycle()
     PlayerPanel(
         state = state,
+        progress = runtime.progress.collectAsStateWithLifecycle(),
         onToggle = { if (runtime.state.value.desired) runtime.pause() else runtime.resume() },
         onAdjacent = runtime::adjacent,
         onSeek = runtime::seek,
