@@ -62,10 +62,12 @@ class CardPersistenceTest {
             val rated = repo.current.first()!!.session
             assertEquals(1, rated.completedCount)
             assertEquals(Rating.FORGOTTEN.name, rated.rating)
-            val progress = repo.progress.first()
+            val progress = db.dao().progressFor(cards.map { it.identity }).associateBy { it.identity }
             assertEquals(1, progress.size)
             assertEquals(1, progress.getValue(legacy.identity).mistakes)
             val sources = repo.sources.first()
+            assertEquals(listOf(legacy), repo.candidates(sources, null, ReviewFilter.DUE, day.plusDays(1)))
+            assertEquals(listOf(card), repo.candidates(sources, null, ReviewFilter.NEW, day))
             assertEquals(2, sources.size)
             assertEquals(listOf(card, legacy), reviewCandidates(sources, null, ReviewFilter.ALL, progress, day))
             assertEquals(listOf(legacy), reviewCandidates(sources, null, ReviewFilter.DUE, progress, day.plusDays(1)))

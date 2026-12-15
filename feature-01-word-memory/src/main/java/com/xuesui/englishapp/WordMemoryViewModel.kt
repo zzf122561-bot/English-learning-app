@@ -8,7 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.xuesui.englishapp.data.NotebookEntity
 import com.xuesui.englishapp.data.NotebookRepository
-import com.xuesui.englishapp.data.StudySegmentWithTargets
+import com.xuesui.englishapp.study.ReadingSnapshot
 import com.xuesui.englishapp.docx.DocxFormatException
 import com.xuesui.englishapp.docx.DocxNotebookParser
 import com.xuesui.englishapp.study.NotebookDeletionFailure
@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -47,8 +46,8 @@ class WordMemoryViewModel(
     val activeNotebook: Flow<NotebookEntity?> = activeNotebookId.flatMapLatest { id ->
         if (id == null) flowOf(null) else repository.observeNotebook(id)
     }
-    val activeSegments: Flow<List<StudySegmentWithTargets>> = activeNotebookId.flatMapLatest { id ->
-        if (id == null) emptyFlow() else repository.observeSegments(id)
+    internal val activeReading: Flow<ReadingSnapshot?> = activeNotebookId.flatMapLatest { id ->
+        if (id == null) flowOf(null) else repository.observeReading(id)
     }
 
     private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)

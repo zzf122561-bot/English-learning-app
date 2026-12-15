@@ -5,9 +5,17 @@ import com.xuesui.englishapp.bridge.StudyDocumentMapping
 import com.xuesui.englishapp.contracts.StudyIdentity
 import com.xuesui.englishapp.docx.ParsedNotebook
 import com.xuesui.englishapp.study.DeletedStudyDocument
+import com.xuesui.englishapp.study.ReadingCache
+import com.xuesui.englishapp.study.ReadingSnapshot
 import com.xuesui.englishapp.study.StudyFontScale
 import com.xuesui.englishapp.study.wordMemoryDocumentId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 class NotebookRepository(
     private val database: WordMemoryDatabase,
@@ -17,6 +25,15 @@ class NotebookRepository(
     fun observeNotebooks(): Flow<List<NotebookEntity>> = dao.observeNotebooks()
     fun observeNotebook(notebookId: Long): Flow<NotebookEntity?> = dao.observeNotebook(notebookId)
     fun observeSegments(notebookId: Long): Flow<List<StudySegmentWithTargets>> = dao.observeSegments(notebookId)
+
+    internal fun observeReading(notebookId: Long): Flow<ReadingSnapshot> = flow {
+        val cache = ReadingCache()
+        val targets = dao.observeReadingTargets(notebookId).distinctUntilChanged()
+            .map { rows -> rows.groupBy { it.segmentId } }
+        combine(dao.observeReadingRows(notebookId).distinctUntilChanged(), targets) { segments, bySegment ->
+            cache.update(segments.map { StudySegmentWithTargets(it, bySegment[it.id].orEmpty()) })
+        }.collect { emit(it) }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun importNotebook(parsed: ParsedNotebook): Long = database.withTransaction {
         val now = System.currentTimeMillis()

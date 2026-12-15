@@ -51,7 +51,8 @@ internal interface CardDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertDeck(deck: ImportedDeck): Long
     @Insert suspend fun insertCards(cards: List<ImportedCard>)
-    @Query("SELECT * FROM progress") fun progress(): Flow<List<CardProgress>>
+    @Query("SELECT * FROM progress WHERE identity IN (:keys)")
+    suspend fun progressFor(keys: List<String>): List<CardProgress>
     @Query("SELECT * FROM progress WHERE identity = :key") suspend fun progress(key: String): CardProgress?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(progress: CardProgress)
     @Query("SELECT * FROM intervals WHERE slot = 1") fun intervals(): Flow<ReviewIntervals?>
