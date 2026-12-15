@@ -28,6 +28,22 @@ def sha(p: Path) -> str:
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+def verify_installed_files(program: Path, manifest: list[dict]) -> int:
+    # Inno Setup can install a path that exceeds the Python host's MAX_PATH.
+    # Use extended paths only for local, absolute file reads, never for launch.
+    root = program.resolve(strict=True)
+    if os.name == 'nt' and root.drive.endswith(':'):
+        root = Path('\\\\?\\' + str(root))
+    for entry in manifest:
+        relative = Path(entry['path'])
+        if relative.anchor or '..' in relative.parts:
+            raise ValueError('Unexpected archive path: ' + entry['path'])
+        target = root / relative
+        if not target.is_file() or target.stat().st_size != entry['bytes'] or sha(target) != entry['sha256']:
+            raise RuntimeError('Installed program differs from archive: ' + entry['path'])
+    return len(manifest)
+
+
 def run(args, log: Path, *, timeout=300, input_bytes=None):
     with log.open('wb') as out:
         result = subprocess.run([str(a) for a in args], input=input_bytes,
@@ -136,11 +152,7 @@ def main():
             checkpoint()
             install(candidate, program, test_root / 'full-install.log')
             manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig'))
-            for entry in manifest:
-                target = program / entry['path']
-                if not target.is_file() or target.stat().st_size != entry['bytes'] or sha(target) != entry['sha256']:
-                    raise RuntimeError('Installed program differs from archive: ' + entry['path'])
-            result['installedFilesMatched'] = len(manifest)
+            result['installedFilesMatched'] = verify_installed_files(program, manifest)
             installed_docs = {}
             for source in sorted((args.payload / 'docs').rglob('*')):
                 if source.is_file():

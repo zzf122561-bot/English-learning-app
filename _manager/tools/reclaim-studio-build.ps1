@@ -59,7 +59,7 @@ $targets=@($build)
 if (Test-Path -LiteralPath $cache) {
     $cacheFiles=@(Confirm-SaberDirectory $cache)
     foreach ($file in $cacheFiles) {
-        if ($file.Name -notmatch '^(?:[A-Z]+-\d+\.toc|base_library\.zip|PYZ-\d+\.pyz|SaberStudio\.(exe|pkg)|warn-SaberStudio\.txt|xref-SaberStudio\.html|pyimod[0-9_]+[a-z]+\.pyc|struct\.pyc)$') { throw "Unrecognized work file $($file.Name)" }
+        if ($file.Name -notmatch '^(?:[A-Z]+-\d+\.toc|base_library\.zip|PYZ-\d+\.pyz|SaberStudio\.(exe|pkg)|warn-SaberStudio\.txt|xref-SaberStudio\.html|pyimod(?:01_archive|02_importers|03_ctypes|04_pywin32)\.pyc|struct\.pyc)$') { throw "Unrecognized work file $($file.Name)" }
     }
     $files += $cacheFiles
     $targets += $cache
