@@ -45,6 +45,8 @@ internal class BinaryAccess(
 }
 
 internal class ByteCursor(private val bytes: ByteArray) {
+    private val numbers = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+
     var position: Int = 0
         private set
 
@@ -56,7 +58,11 @@ internal class ByteCursor(private val bytes: ByteArray) {
 
     fun u32be(): Long = ByteBuffer.wrap(take(4)).order(ByteOrder.BIG_ENDIAN).int.toLong() and 0xffffffffL
 
-    fun u64be(): Long = ByteBuffer.wrap(take(8)).order(ByteOrder.BIG_ENDIAN).long
+    fun u64be(): Long {
+        val start = position
+        skip(Long.SIZE_BYTES)
+        return numbers.getLong(start)
+    }
 
     fun number(width: Int): Long = when (width) {
         4 -> u32be()

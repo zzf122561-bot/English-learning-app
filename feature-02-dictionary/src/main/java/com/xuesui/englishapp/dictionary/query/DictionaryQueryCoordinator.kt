@@ -6,6 +6,7 @@ import com.xuesui.englishapp.dictionary.engine.MdictResource
 import com.xuesui.englishapp.dictionary.engine.MdictSource
 import com.xuesui.englishapp.dictionary.engine.PureKotlinMdictEngine
 import com.xuesui.englishapp.dictionary.web.DictionaryHtmlRewriter
+import com.xuesui.englishapp.dictionary.web.RewrittenDictionaryHtml
 import java.io.Closeable
 import java.io.File
 import java.util.Locale
@@ -49,7 +50,11 @@ internal class DictionaryQueryCoordinator(
     private val snapshotLock = Any()
     private val engines = linkedMapOf<String, MdictEngine>()
     private val openErrors = linkedMapOf<String, String>()
-    private val engineSignatures = linkedMapOf<String, String>()
+    private data class Version(val path: String, val hash: String, val parts: List<Pair<String, String>>)
+    private data class Lookup(val document: RewrittenDictionaryHtml?, val suggestions: List<String>? = null)
+    private val engineSignatures = linkedMapOf<String, Version>()
+    private val results = LookupCache<Lookup>(96, 2 * 1024 * 1024)
+    private val resources = LookupCache<MdictResource>(32, 1024 * 1024)
     @Volatile var snapshot = DictionaryQuerySnapshot("", "", emptyList(), null, emptyList())
         private set
 
@@ -67,7 +72,7 @@ internal class DictionaryQueryCoordinator(
             }
 
             val suggestions = linkedMapOf<String, String>()
-            val tabs = dictionaries.map { dictionary ->
+            val tabs = dictionaries.mapTo(mutableListOf()) { dictionary ->
                 coroutineContext.ensureActive()
                 val id = dictionary.dictionary.id
                 val engine = engines[id]
@@ -81,20 +86,22 @@ internal class DictionaryQueryCoordinator(
                     )
                 } else {
                     try {
-                        val entry = engine.exactLookup(displayQuery)
-                        if (entry == null) {
-                            engine.prefixLookup(displayQuery, 24).forEach { suggestion ->
-                                suggestions.putIfAbsent(suggestion.value.lowercase(Locale.ROOT), suggestion.value)
-                            }
+                        val lookup = results.get(id, displayQuery) ?: run {
+                            val document = engine.exactLookup(displayQuery)?.let { DictionaryHtmlRewriter.rewrite(it.html) }
+                            val chars = document?.run {
+                                html.length.toLong() + embeddedAudioPaths.sumOf { it.length.toLong() } +
+                                    httpsAudioUrls.sumOf { it.length.toLong() } + internalLinkTypes.sumOf { it.length.toLong() }
+                            } ?: 0L
+                            Lookup(document).also { results.put(id, displayQuery, it, chars * 2) }
                         }
-                        val rewritten = entry?.let { DictionaryHtmlRewriter.rewrite(it.html) }
+                        val rewritten = lookup.document
                         DictionaryResultTab(
                             id,
                             dictionary.dictionary.displayName,
                             rewritten?.html,
                             null,
-                            rewritten?.embeddedAudioPaths.orEmpty(),
-                            rewritten?.httpsAudioUrls.orEmpty(),
+                            rewritten?.embeddedAudioPaths.orEmpty().toList(),
+                            rewritten?.httpsAudioUrls.orEmpty().toList(),
                             dictionary.dictionary.fontLevel,
                         )
                     } catch (cancelled: CancellationException) {
@@ -110,6 +117,28 @@ internal class DictionaryQueryCoordinator(
                     }
                 }
             }
+            if (tabs.none { it.html != null }) {
+                for (index in tabs.indices) {
+                    coroutineContext.ensureActive()
+                    val tab = tabs[index]
+                    if (tab.error != null) continue
+                    val id = tab.dictionaryId
+                    val engine = engines[id] ?: continue
+                    try {
+                        val words = results.get(id, displayQuery)?.suggestions ?: run {
+                            val values = engine.prefixLookup(displayQuery, 24).map { it.value }
+                            results.put(id, displayQuery, Lookup(null, values), values.sumOf { it.length * 2L })
+                            values
+                        }
+                        words.forEach { suggestions.putIfAbsent(it.lowercase(Locale.ROOT), it) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Throwable) {
+                        tabs[index] = tab.copy(error = error.message ?: "建议查询失败")
+                    }
+                }
+            }
+            coroutineContext.ensureActive()
             val selected = preferredDictionary?.takeIf { id -> tabs.any { it.dictionaryId == id } }
                 ?: tabs.firstOrNull { it.html != null }?.dictionaryId
                 ?: tabs.firstOrNull()?.dictionaryId
@@ -118,7 +147,7 @@ internal class DictionaryQueryCoordinator(
                 normalizedQuery = normalized,
                 tabs = tabs,
                 selectedDictionaryId = selected,
-                suggestions = if (tabs.any { it.html != null }) emptyList() else suggestions.values.toList(),
+                suggestions = suggestions.values.toList(),
             ).also(::publishSnapshot)
         }
     }
@@ -131,9 +160,15 @@ internal class DictionaryQueryCoordinator(
     /** Internal links replace the current query; no module-local back stack is created. */
     suspend fun openInternalLink(query: String): DictionaryQuerySnapshot = query(query)
 
-    fun readSelectedResource(path: String): MdictResource? {
-        val id = synchronized(snapshotLock) { snapshot.selectedDictionaryId } ?: return null
-        return synchronized(engineLock) { engines[id]?.readResource(path) }
+    fun readSelectedResource(path: String): MdictResource? = synchronized(engineLock) {
+        val id = snapshot.selectedDictionaryId ?: return null
+        resources.get(id, path)?.let { return it.copy(bytes = it.bytes.copyOf()) }
+        val resource = engines[id]?.readResource(path) ?: return null
+        if (resource.bytes.size <= 256 * 1024) {
+            val bytes = resource.bytes.size + 2L * (resource.canonicalPath.length + resource.mediaType.orEmpty().length)
+            resources.put(id, path, resource.copy(bytes = resource.bytes.copyOf()), bytes)
+        }
+        resource
     }
 
     override fun close() = synchronized(engineLock) {
@@ -141,6 +176,17 @@ internal class DictionaryQueryCoordinator(
         engines.clear()
         openErrors.clear()
         engineSignatures.clear()
+        results.clear()
+        resources.clear()
+        publishSnapshot(DictionaryQuerySnapshot("", "", emptyList(), null, emptyList()))
+    }
+
+    private fun discard(id: String) {
+        runCatching { engines.remove(id)?.close() }
+        openErrors.remove(id)
+        engineSignatures.remove(id)
+        results.invalidate(id)
+        resources.invalidate(id)
     }
 
     private fun synchronizeEngines(
@@ -148,22 +194,16 @@ internal class DictionaryQueryCoordinator(
         coroutineContext: kotlin.coroutines.CoroutineContext,
     ) {
         val enabledIds = dictionaries.mapTo(linkedSetOf()) { it.dictionary.id }
-        engines.keys.filterNot(enabledIds::contains).toList().forEach { id ->
-            runCatching { engines.remove(id)?.close() }
-            openErrors.remove(id)
-            engineSignatures.remove(id)
-        }
+        engineSignatures.keys.filterNot(enabledIds::contains).forEach(::discard)
         dictionaries.forEach { dictionary ->
             coroutineContext.ensureActive()
             val id = dictionary.dictionary.id
-            val signature = buildString {
-                append(dictionary.dictionary.mdxSha256)
-                dictionary.resources.sortedBy { it.partOrder }.forEach { append(':').append(it.mddSha256) }
-            }
+            val signature = Version(
+                dictionary.dictionary.privateMdxPath, dictionary.dictionary.mdxSha256,
+                dictionary.resources.sortedBy { it.partOrder }.map { it.privateMddPath to it.mddSha256 },
+            )
             if (engineSignatures[id] != null && engineSignatures[id] != signature) {
-                runCatching { engines.remove(id)?.close() }
-                openErrors.remove(id)
-                engineSignatures.remove(id)
+                discard(id)
             }
             if (engines[id] == null && openErrors[id] == null) {
                 try {

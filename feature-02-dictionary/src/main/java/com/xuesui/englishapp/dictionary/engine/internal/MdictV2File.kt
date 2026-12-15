@@ -8,7 +8,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.Charset
 import java.util.zip.Adler32
-import java.util.Locale
 import kotlin.math.min
 
 internal enum class MdictFileKind { MDX, MDD }
@@ -67,20 +66,12 @@ internal class MdictV2File private constructor(
 ) : Closeable {
     val fileSize: Long get() = access.size
 
-    fun exactKey(query: String): Int? {
-        val canonical = canonicalKey(query)
-        return keys.indices.firstOrNull { canonicalKey(keys[it].key) == canonical }
-    }
+    private val index = KeyIndex(keys)
+
+    fun exactKey(query: String): Int? = index.exactKey(query)
 
     fun prefixKeys(prefix: String, limit: Int): List<Pair<Int, KeyRecord>> {
-        if (limit <= 0) return emptyList()
-        val canonical = canonicalKey(prefix)
-        return keys.withIndex()
-            .asSequence()
-            .filter { canonicalKey(it.value.key).startsWith(canonical) }
-            .take(limit)
-            .map { it.index to it.value }
-            .toList()
+        return index.prefixOrdinals(prefix, limit).map { it to keys[it] }
     }
 
     fun readRecord(index: Int): ByteArray {
@@ -132,8 +123,6 @@ internal class MdictV2File private constructor(
         }
         throw MdictEngineException("No record block contains offset $offset")
     }
-
-    private fun canonicalKey(value: String): String = value.replace('/', '\\').lowercase(Locale.ROOT)
 
     companion object {
         fun open(file: File, kind: MdictFileKind): MdictV2File {
