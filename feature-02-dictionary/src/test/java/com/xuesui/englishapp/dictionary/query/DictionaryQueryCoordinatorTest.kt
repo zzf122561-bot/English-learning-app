@@ -1,6 +1,7 @@
 package com.xuesui.englishapp.dictionary.query
 
 import com.xuesui.englishapp.dictionary.data.DictionaryEntity
+import com.xuesui.englishapp.dictionary.data.DictionaryResourceEntity
 import com.xuesui.englishapp.dictionary.data.DictionarySourceType
 import com.xuesui.englishapp.dictionary.data.DictionaryStatus
 import com.xuesui.englishapp.dictionary.data.DictionaryWithResources
@@ -23,6 +24,72 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DictionaryQueryCoordinatorTest {
+    @Test
+    fun exactHitsInLaterSourcesSuppressAllSuggestionsAndCacheMisses() = runBlocking {
+        val first = FakeEngine(suggestions = listOf("One", "only"))
+        val second = FakeEngine(mapOf("word" to "hit"), listOf("ONE", "once"))
+        val sources = listOf(dictionary("first", 0), dictionary("second", 1))
+        DictionaryQueryCoordinator({ sources }) {
+            if (it.dictionary.id == "first") first else second
+        }.use { c ->
+            repeat(3) {
+                assertEquals("hit", c.query("word").selectedResult?.html)
+                assertEquals(0, first.prefixCalls + second.prefixCalls)
+            }
+            repeat(2) { assertEquals(listOf("One", "only", "once"), c.query("on").suggestions) }
+            assertEquals(2, first.exactCalls)
+            assertEquals(2, second.exactCalls)
+            assertEquals(1, first.prefixCalls)
+            assertEquals(1, second.prefixCalls)
+        }
+    }
+
+    @Test
+    fun versionAndDisableEvictBothCachesWhileFontChangesReuseTheEntry() = runBlocking {
+        val source = dictionary("one", 0)
+        val part = DictionaryResourceEntity("part", "one", "one.mdd", "v1", 0)
+        var enabled = listOf(source.copy(resources = listOf(part)))
+        val engines = mutableListOf<FakeEngine>()
+        DictionaryQueryCoordinator({ enabled }) {
+            FakeEngine(mapOf("word" to "v${engines.size}")).also(engines::add)
+        }.use { c ->
+            assertEquals("v0", c.query("word").selectedResult?.html)
+            c.readSelectedResource("/a")!!.bytes[0] = 0
+            assertEquals(1, c.readSelectedResource("/a")!!.bytes[0].toInt())
+            assertEquals(1, engines.single().resourceCalls)
+            enabled = listOf(enabled.single().copy(dictionary = source.dictionary.copy(fontLevel = 9)))
+            assertEquals(9, c.query("word").selectedResult?.fontLevel)
+            assertEquals(1, engines.single().exactCalls)
+            enabled = listOf(source.copy(resources = listOf(part.copy(mddSha256 = "v2"))))
+            assertEquals("v1", c.query("word").selectedResult?.html)
+            c.readSelectedResource("/a")
+            assertEquals(1, engines.last().resourceCalls)
+            enabled = listOf(enabled.single().copy(dictionary = source.dictionary.copy(mdxSha256 = "v2")))
+            assertEquals("v2", c.query("word").selectedResult?.html)
+            enabled = emptyList()
+            assertTrue(c.query("word").tabs.isEmpty())
+            assertNull(c.readSelectedResource("/a"))
+            enabled = listOf(source)
+            assertEquals("v3", c.query("word").selectedResult?.html)
+        }
+    }
+
+    @Test
+    fun cacheEnforcesBothBudgetsAndRefreshesRecency() {
+        val cache = LookupCache<String>(2, 20)
+        cache.put("a", "1", "first", 4)
+        cache.put("b", "2", "second", 4)
+        assertEquals("first", cache.get("a", "1"))
+        cache.put("c", "3", "third", 4)
+        assertNull(cache.get("b", "2"))
+        cache.put("d", "4", "large", 16)
+        assertNull(cache.get("a", "1"))
+        assertNull(cache.get("c", "3"))
+        cache.put("e", "5", "bypass", 17)
+        assertNull(cache.get("e", "5"))
+        assertEquals("large", cache.get("d", "4"))
+    }
+
     @Test
     fun usesLocaleRootAndPreservesDictionaryOrderWithSingleSelectedHtml() = runBlocking {
         val previous = Locale.getDefault()
@@ -183,12 +250,22 @@ class DictionaryQueryCoordinatorTest {
         private val suggestions: List<String> = emptyList(),
     ) : MdictEngine {
         override val metadata = MdictMetadata("fake", null, "2.0", "UTF-8", true, entries.size.toLong())
-        override fun exactLookup(query: String): MdictEntry? = entries.entries
-            .firstOrNull { it.key.equals(query, ignoreCase = true) }
-            ?.let { MdictEntry(it.key, it.value) }
-        override fun prefixLookup(prefix: String, limit: Int): List<MdictHeadword> =
-            suggestions.take(limit).mapIndexed { index, value -> MdictHeadword(value, index.toLong()) }
-        override fun readResource(path: String): MdictResource? = null
+        var exactCalls = 0
+        var prefixCalls = 0
+        var resourceCalls = 0
+        override fun exactLookup(query: String): MdictEntry? {
+            exactCalls++
+            return entries.entries.firstOrNull { it.key.equals(query, ignoreCase = true) }
+                ?.let { MdictEntry(it.key, it.value) }
+        }
+        override fun prefixLookup(prefix: String, limit: Int): List<MdictHeadword> {
+            prefixCalls++
+            return suggestions.take(limit).mapIndexed { index, value -> MdictHeadword(value, index.toLong()) }
+        }
+        override fun readResource(path: String): MdictResource {
+            resourceCalls++
+            return MdictResource(path, byteArrayOf(1), "text/css")
+        }
         override fun close() = Unit
     }
 
