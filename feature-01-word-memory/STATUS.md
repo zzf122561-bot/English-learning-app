@@ -1,6 +1,6 @@
 # 功能 1 当前状态（Android Library）
 
-当前交付为功能1 v0.9.1，已完成模块离线定向验证，等待宿主集成。
+功能1 v0.9.1 已集成到 [Android 2.1.0 test.002](../_manager/releases/app/v2.1.0/test.002/RELEASE.md)，待用户真机验收。
 
 ## 2026-12-15 · v0.9.1 阅读与记忆卡性能
 

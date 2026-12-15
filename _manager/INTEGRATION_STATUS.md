@@ -1,5 +1,24 @@
 # App 集成状态
 
+## 2026-12-15 双端性能更新
+
+| 当前交付 | 来源 | 结果 |
+|---|---|---|
+| [Android 2.1.0 test.002](releases/app/v2.1.0/test.002/RELEASE.md) | `604a227` | 已签名，模拟器完成升级、播放、选词和查词回放，[用户手机待验收](releases/app/v2.1.0/test.002/ACCEPTANCE.md) |
+| [Studio 0.1.0 test.004](releases/studio/v0.1.0/test.004/RELEASE.md) | `20a4d16` | Windows x64 目录版已归档，成功验证 118 段学习包 |
+| [Windows Setup.002](releases/studio/v0.1.0/setup.002/RELEASE.md) | `7dabfc9` | [安装器、PDF 教程和交接入口](../handoff/README.md)，私人安装包只在本机交付 |
+
+手机正式基线仍为 2.0.0。此轮变更仅提交本地 Git，未打正式标签或同步远端。两端文档协议、选词文件和现有数据库均不需要迁移。
+
+### 工程与本机空间
+
+- [工程导航](../PROJECT.md) 说明模块归属，[总控索引](README.md) 集中指向现行规则、交付和历史。共享主题归入唯一宿主，手机与电脑各自的运行文件不混入管理文档。四个功能分支的来源在 [登记表](THREAD_REGISTRY.md)。
+- 宿主单元测试、Android 测试源码编译等指定任务不需要私人签名配置。发布构建继续校验签名和词典。此次构建的四个词典源文件与已准备的资源哈希一致，跳过复制。
+- 清理前先保存新归档并验证可用。对照原始收据和永久归档的逐文件清单，通过 [Studio 构建清理脚本](tools/reclaim-studio-build.ps1) 清理 test.002、003、004 的可重建目录。分别有 8,267、8,267、8,266 个程序文件一致。首轮遇到 pyimod04_pywin32.pyc 时尚未删除文件，后续只接受四个具体的 PyInstaller 模块缓存名，未知文件仍会中止操作。
+- [重建专用模拟器](tools/start-qa-emulator.ps1) 并回放后，通过 [临时设备清理脚本](tools/reclaim-qa-emulator.ps1) 退役两套临时设备，保留配置和测试结果。正式交付 EXE 已核对哈希，编译目录的重复 EXE 和已卸载的隔离验证安装器已清掉。
+- 旧构建和缓存 2,761,287,393 字节，旧模拟器磁盘实际占用约 2,781,747,394 字节，共约 **5.16 GiB**。本轮新建后又回收的临时文件另约 **5.63 GiB**。模拟器用 Windows GetCompressedFileSizeW 统计稀疏文件，常规构建用清单字节数。新保留的目录归档、安装器与 APK 约 1.79 GiB，不把全盘空间变化计作项目净收益。
+- 机器回执在 `_manager/local/studio-cleanup-*.json`、`_manager/local/qa-emulator/reclaimed.json` 和 `_manager/local/studio-installer-validation/setup002-perf/temporary-exes-removed.json`。历史发布、签名、用户文件、共享词库、词典、模型及仍在使用的开发环境均保留。
+
 ## 2026-12-12 Android 2.1.0 界面与记忆卡
 
 三个模块已合入主线，宿主使用同一签名从 `c5e68fa` 构建了 2.1.0（11）test.001。Windows Studio 原有的选词导出可直接用于手机复习。验证、安装包和设备验收进度见 [候选发布记录](releases/app/v2.1.0/test.001/RELEASE.md)。
