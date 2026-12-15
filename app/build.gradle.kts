@@ -6,11 +6,18 @@ plugins {
 }
 
 val signingPropertiesFile = rootProject.file("_manager/local/signing.properties")
-check(signingPropertiesFile.isFile) {
+// Only isolated JVM/module checks opt out of manager custody. Never package an unsigned build.
+val isolatedChecks = gradle.startParameter.taskNames.let { names ->
+    names.isNotEmpty() && names.all {
+        it.matches(Regex(""":(app|feature-[a-z0-9-]+|study-contracts):(test(Debug|Release)UnitTest|compileDebugAndroidTestKotlin)""")) ||
+            it.matches(Regex(""":(feature-[a-z0-9-]+|study-contracts):(assembleDebug|bundleReleaseAar)"""))
+    }
+}
+check(isolatedChecks || signingPropertiesFile.isFile) {
     "Missing manager-owned signing configuration: ${signingPropertiesFile.absolutePath}"
 }
 val signingProperties = Properties().apply {
-    signingPropertiesFile.inputStream().use(::load)
+    if (!isolatedChecks) signingPropertiesFile.inputStream().use(::load)
 }
 
 android {
@@ -26,7 +33,7 @@ android {
         versionName = "2.1.0"
     }
 
-    signingConfigs {
+    if (!isolatedChecks) signingConfigs {
         create("personal") {
             storeFile = file(signingProperties.getProperty("storeFile"))
             storePassword = signingProperties.getProperty("storePassword")
@@ -37,18 +44,17 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("personal")
+            if (!isolatedChecks) signingConfig = signingConfigs.getByName("personal")
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("personal")
+            if (!isolatedChecks) signingConfig = signingConfigs.getByName("personal")
         }
     }
 
     buildFeatures {
         compose = true
     }
-    sourceSets.getByName("main").kotlin.srcDir(rootProject.file("_manager/ui"))
     androidResources {
         ignoreAssetsPattern = listOfNotNull(ignoreAssetsPattern, "models", "LICENSE-Qwen-Apache-2.0.txt", "MODEL-NOTICE.txt").joinToString(":")
     }

@@ -6,6 +6,7 @@ and data preservation using a separate compile-time root and AppId.
 """
 from __future__ import annotations
 import argparse
+import re
 import hashlib
 import json
 import os
@@ -82,8 +83,22 @@ def main():
     allowed = (ROOT / '_manager/local').resolve()
     if not test_root.is_relative_to(allowed) or test_root == allowed or test_root.exists():
         raise ValueError('Use a new directory strictly below _manager/local')
+    payload = json.loads((args.payload / 'saber-installation.json').read_text(encoding='utf-8'))
+    match = re.fullmatch(r'setup\.([0-9]{3})', payload['installerRevision'])
+    if not match:
+        raise ValueError('Invalid installer revision')
+    label = match.group(1)
+    defines = [f'/DSetupLabel={label}', f'/DSetupNumber={int(label)}']
+    # Do not run the regular installer on top of an existing per-user installation.
+    check_id = APP_ID
+    side_by_side = False
     if not args.shared_only:
-        no_existing_registration(APP_ID)
+        try:
+            no_existing_registration(APP_ID)
+        except RuntimeError:
+            check_id = APP_ID + '.RuntimeFixture'
+            no_existing_registration(check_id)
+            side_by_side = True
     no_existing_registration(FIXTURE_ID)
     test_root.mkdir(parents=True)
     protected = [Path('D:/CodexData/skills-data/english-vocabulary-story/vocabulary.sqlite3'),
@@ -106,7 +121,20 @@ def main():
             manifest_path = args.program_manifest or (Path(receipt['programRoot']).parent / 'FILE_HASHES.json')
             if sha(manifest_path) != receipt['programFileManifestSha256']:
                 raise ValueError('The program manifest must match the installer preparation receipt')
-            install(args.installer.resolve(), program, test_root / 'full-install.log')
+            candidate = args.installer.resolve()
+            result['testedDistributionBinary'] = not side_by_side
+            if side_by_side:
+                # Same script, program and docs. Only the test AppId and output name differ.
+                folder = test_root / 'isolated-compiler'
+                folder.mkdir()
+                run([args.compiler, '/Q', *defines, f'/DPayloadRoot={args.payload.resolve()}',
+                     f"/DProgramRoot={receipt['programRoot']}", f'/DInstallerAppId={check_id}',
+                     '/DOutputName=runtime-test', f'/DOutputRoot={folder}', ROOT / '_manager/installer/SaberStudio.iss'],
+                    test_root / 'isolated-compile.log', timeout=900)
+                candidate = folder / 'runtime-test.exe'
+            result['testedInstallerSha256'] = sha(candidate)
+            checkpoint()
+            install(candidate, program, test_root / 'full-install.log')
             manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig'))
             for entry in manifest:
                 target = program / entry['path']
@@ -138,7 +166,7 @@ def main():
             checkpoint()
 
         if args.program_only:
-            no_existing_registration(APP_ID)
+            no_existing_registration(check_id)
             if {str(path): sha(path) for path in protected} != before:
                 raise RuntimeError('Production shared data changed; investigate before delivery')
             result.update(status='PASS', productionSharedFilesUnchanged=True,
@@ -162,7 +190,7 @@ def main():
         shared = test_root / 'isolated shared'
         fixture_out = test_root / 'fixture-compiler'
         fixture_out.mkdir()
-        run([args.compiler, '/Q', f'/DPayloadRoot={fixture_payload}',
+        run([args.compiler, '/Q', *defines, f'/DPayloadRoot={fixture_payload}',
              f'/DProgramRoot={fixture_payload}', f'/DSharedRoot={shared}',
              f'/DInstallerAppId={FIXTURE_ID}', '/DOutputName=installer-fixture',
              f'/DOutputRoot={fixture_out}', ROOT / '_manager/installer/SaberStudio.iss'],
@@ -193,7 +221,7 @@ def main():
             raise RuntimeError('Uninstall removed or changed shared data')
         result['uninstallPreservesBootstrappedSharedData'] = True
         if not args.shared_only:
-            no_existing_registration(APP_ID)
+            no_existing_registration(check_id)
         no_existing_registration(FIXTURE_ID)
         if {str(path): sha(path) for path in protected} != before:
             raise RuntimeError('Production shared data changed; investigate before delivery')

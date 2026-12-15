@@ -95,7 +95,7 @@ $result = [ordered]@{
     versionName=$version
     versionCode=$versionCode
     minSdk=29
-    features=@{wordMemory='0.9.0';dictionary='0.4.0';media='0.2.0';contracts='1'}
+    features=@{wordMemory='0.9.1';dictionary='0.4.1';media='0.2.1';contracts='1'}
     signature=$signature
     permissions=$permissions
     services=$services

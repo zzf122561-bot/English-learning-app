@@ -83,55 +83,51 @@ $dictionaries = @(
 if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) {
     throw "Missing private dictionary directory: $sourceRoot"
 }
-[System.IO.Directory]::CreateDirectory($assetRoot) | Out-Null
-[System.IO.Directory]::CreateDirectory($stagingRoot) | Out-Null
-
-$manifestItems = @()
+$inputs = [ordered]@{}
+$items = foreach ($dict in $dictionaries) {
+    $dir = Join-Path $sourceRoot $dict.sourceDirectory
+    $refs = @(foreach ($spec in (@($dict.mdx) + @($dict.resources))) {
+        $source = Join-Path $dir $spec.fileName
+        Assert-ExpectedHash -Path $source -Expected $spec.sha256
+        $relative = "$($dict.assetDirectory)/$($spec.fileName)"
+        $inputs[$relative] = @{source=$source; expected=$spec.sha256}
+        [ordered]@{path=$relative; sha256=$spec.sha256.ToLowerInvariant()}
+    })
+    [ordered]@{id=$dict.id; displayName=$dict.displayName; mdx=$refs[0]; resources=@($refs | Select-Object -Skip 1)}
+}
+$json = ([ordered]@{schemaVersion=1; dictionaries=@($items)} | ConvertTo-Json -Depth 8) + [Environment]::NewLine
+$existingManifest = Join-Path $targetRoot 'manifest.json'
+if (Test-Path -LiteralPath $targetRoot) {
+    $content = @(Get-ChildItem -LiteralPath $targetRoot -Force -Recurse)
+    if ((Get-Item -LiteralPath $targetRoot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        @($content | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) {
+        throw 'Unexpected link inside managed dictionary assets'
+    }
+    $existingFiles = @($content | Where-Object { !$_.PSIsContainer })
+    foreach ($item in $existingFiles) {
+        $key = [IO.Path]::GetRelativePath($targetRoot,$item.FullName).Replace('\','/')
+        if ($key -cne 'manifest.json' -and !$inputs.Contains($key)) { throw "Unknown managed asset: $key" }
+    }
+    $same = (Test-Path -LiteralPath $existingManifest -PathType Leaf) -and [IO.File]::ReadAllText($existingManifest) -ceq $json
+    if ($same) {
+        foreach ($key in $inputs.Keys) {
+            $file = Join-Path $targetRoot $key
+            if (!(Test-Path -LiteralPath $file -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $inputs[$key].expected) { $same = $false; break }
+        }
+    }
+    if ($same) { Write-Output 'DICTIONARY_ASSETS_VERIFIED: inputs and staged hashes match, no copies'; return }
+}
+[void][IO.Directory]::CreateDirectory($stagingRoot)
 $targetMovedToBackup = $false
 try {
-    foreach ($dictionary in $dictionaries) {
-        $destinationDirectory = Join-Path $stagingRoot $dictionary.assetDirectory
-        [System.IO.Directory]::CreateDirectory($destinationDirectory) | Out-Null
-
-        $sourceDirectory = Join-Path $sourceRoot $dictionary.sourceDirectory
-        $sourceMdx = Join-Path $sourceDirectory $dictionary.mdx.fileName
-        Assert-ExpectedHash -Path $sourceMdx -Expected $dictionary.mdx.sha256
-        $destinationMdx = Join-Path $destinationDirectory $dictionary.mdx.fileName
-        Copy-Item -LiteralPath $sourceMdx -Destination $destinationMdx
-        Assert-ExpectedHash -Path $destinationMdx -Expected $dictionary.mdx.sha256
-
-        $manifestResources = @()
-        foreach ($resource in $dictionary.resources) {
-            $sourceResource = Join-Path $sourceDirectory $resource.fileName
-            Assert-ExpectedHash -Path $sourceResource -Expected $resource.sha256
-            $destinationResource = Join-Path $destinationDirectory $resource.fileName
-            Copy-Item -LiteralPath $sourceResource -Destination $destinationResource
-            Assert-ExpectedHash -Path $destinationResource -Expected $resource.sha256
-            $manifestResources += [ordered]@{
-                path = "$($dictionary.assetDirectory)/$($resource.fileName)"
-                sha256 = $resource.sha256.ToLowerInvariant()
-            }
-        }
-
-        $manifestItems += [ordered]@{
-            id = $dictionary.id
-            displayName = $dictionary.displayName
-            mdx = [ordered]@{
-                path = "$($dictionary.assetDirectory)/$($dictionary.mdx.fileName)"
-                sha256 = $dictionary.mdx.sha256.ToLowerInvariant()
-            }
-            resources = $manifestResources
-        }
+    foreach ($key in $inputs.Keys) {
+        $outFile = Join-Path $stagingRoot $key
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($outFile))
+        Copy-Item -LiteralPath $inputs[$key].source -Destination $outFile
+        Assert-ExpectedHash -Path $outFile -Expected $inputs[$key].expected
     }
-
-    $manifest = [ordered]@{
-        schemaVersion = 1
-        dictionaries = $manifestItems
-    }
-    $manifestPath = Join-Path $stagingRoot 'manifest.json'
-    $json = $manifest | ConvertTo-Json -Depth 8
-    [System.IO.File]::WriteAllText($manifestPath, $json + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-
+    [IO.File]::WriteAllText((Join-Path $stagingRoot 'manifest.json'), $json, [Text.UTF8Encoding]::new($false))
     if (Test-Path -LiteralPath $targetRoot) {
         Move-Item -LiteralPath $targetRoot -Destination $backupRoot
         $targetMovedToBackup = $true

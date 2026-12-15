@@ -10,8 +10,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ARCHIVE = ROOT / '_manager/artifacts/studio/v0.1.0/test.003'
-RELEASE = ROOT / '_manager/releases/studio/v0.1.0' / ARCHIVE.name / 'ARTIFACT.json'
 SKILL = Path('D:/CodexData/skills/english-vocabulary-story')
 DATABASE = Path('D:/CodexData/skills-data/english-vocabulary-story/vocabulary.sqlite3')
 SKILL_FILES = ('SKILL.md', 'agents/openai.yaml', 'scripts/vocab_story.py',
@@ -24,7 +22,7 @@ def sha(path: Path) -> str:
         return hashlib.file_digest(source, 'sha256').hexdigest()
 
 
-def prepare(destination: Path, program: Path, manifest_path: Path, program_commit: str) -> dict:
+def prepare(destination: Path, program: Path, manifest_path: Path, program_commit: str, setup_number: int) -> dict:
     private_root = (ROOT / '_manager/local').resolve()
     if destination == private_root or not destination.is_relative_to(private_root):
         raise ValueError('Prepare private installer inputs in a new directory below _manager/local')
@@ -91,7 +89,7 @@ def prepare(destination: Path, program: Path, manifest_path: Path, program_commi
         shutil.copy2(ROOT / 'handoff' / name, docs / name)
     shutil.copytree(ROOT / 'handoff/assets', docs / 'assets')
     receipt = {
-        'installerRevision': 'setup.001', 'appVersion': '0.1.0',
+        'installerRevision': f'setup.{setup_number:03d}', 'appVersion': '0.1.0',
         'programSourceCommit': program_commit,
         'programRoot': str(program),
         'programFileManifestSha256': sha(manifest_path),
@@ -105,7 +103,7 @@ def prepare(destination: Path, program: Path, manifest_path: Path, program_commi
     }
     (destination / 'saber-installation.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding='utf-8')
     (destination / 'INSTALL-NOTES.txt').write_text(
-        'saber Studio 0.1.0 · 离线安装包 001\n\n'
+        f'saber Studio 0.1.0 · 离线安装包 {setup_number:03d}\n\n'
         '下一页可以选择程序安装位置。包含界面、Python运行库、Kokoro模型、Heart音色和使用教程；不需要另装Python或在线下载模型。\n\n'
         '共享Skill与词库继续固定在 D:\\CodexData 下，因此当前版本需要可写的D盘。选择程序安装目录不会移动共享数据。\n\n'
         '本个人安装包含制作当天的词库一致性快照。已有词库/Skill会保留；仅缺失时首次恢复。快照不会覆盖现有词条、编号与使用历史。请勿公开分发此个人安装包。\n\n'
@@ -118,15 +116,17 @@ def prepare(destination: Path, program: Path, manifest_path: Path, program_commi
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path)
-    parser.add_argument('--program-root', type=Path, default=ARCHIVE / 'SaberStudio')
-    parser.add_argument('--program-manifest', type=Path, default=ARCHIVE / 'FILE_HASHES.json')
-    parser.add_argument('--program-source-commit')
+    parser.add_argument('--test-number', type=int, required=True)
+    parser.add_argument('--setup-number', type=int, required=True)
     args = parser.parse_args()
-    if args.program_source_commit is None:
-        if (args.program_root.resolve() != (ARCHIVE / 'SaberStudio').resolve() or
-                args.program_manifest.resolve() != (ARCHIVE / 'FILE_HASHES.json').resolve()):
-            parser.error('--program-source-commit is required with a custom program archive')
-        args.program_source_commit = json.loads(RELEASE.read_text(encoding='utf-8-sig'))['sourceCommit']
-    result = prepare(args.destination.resolve(), args.program_root.resolve(),
-                     args.program_manifest.resolve(), args.program_source_commit)
+    if not (1 <= args.test_number <= 999 and 1 <= args.setup_number <= 999):
+        parser.error('Archive and setup numbers must be between 1 and 999')
+    stem = f'studio/v0.1.0/test.{args.test_number:03d}'
+    archive = ROOT / '_manager/artifacts' / stem
+    receipt = json.loads((ROOT / '_manager/releases' / stem / 'ARTIFACT.json').read_text(encoding='utf-8-sig'))
+    manifest = archive / 'FILE_HASHES.json'
+    if sha(manifest) != receipt['fileManifestSha256']:
+        raise ValueError('Archived program manifest identity mismatch')
+    result = prepare(args.destination.resolve(), archive / 'SaberStudio', manifest,
+                     receipt['sourceCommit'], args.setup_number)
     print(json.dumps(result, ensure_ascii=True))

@@ -3,6 +3,7 @@ param(
         ':app:testDebugUnitTest',
         ':app:assembleRelease'
     ),
+    [switch] $Offline,
     [switch] $AllowDirty
 )
 
@@ -19,14 +20,19 @@ $boundaryVerifier = Join-Path $PSScriptRoot 'verify-boundaries.ps1'
 $dictionaryAssetPreparer = Join-Path $PSScriptRoot 'prepare-dictionary-assets.ps1'
 $signingProperties = Join-Path $projectRoot '_manager\local\signing.properties'
 
+# Only an explicit allowlist can skip private packaging inputs.
+$checksOnly = $Tasks.Count -gt 0 -and @($Tasks | Where-Object {
+    $_ -notmatch '^:(app|feature-[a-z0-9-]+|study-contracts):(test(Debug|Release)UnitTest|compileDebugAndroidTestKotlin)$' -and
+    $_ -notmatch '^:(feature-[a-z0-9-]+|study-contracts):(assembleDebug|bundleReleaseAar)$'
+}).Count -eq 0
+if ($AllowDirty -and !$checksOnly) { throw 'Dirty mode only permits explicitly named checks' }
 foreach ($requiredFile in @(
     (Join-Path $jdkHome 'bin\java.exe'),
     (Join-Path $sdkRoot 'platforms\android-36\android.jar'),
     $gradle,
     $hostsFile,
-    $boundaryVerifier,
-    $dictionaryAssetPreparer,
-    $signingProperties
+    $boundaryVerifier
+    if (!$checksOnly) { $dictionaryAssetPreparer; $signingProperties }
 )) {
     if (-not (Test-Path -LiteralPath $requiredFile)) {
         throw "Missing required build tool: $requiredFile"
@@ -52,9 +58,11 @@ if (-not $AllowDirty) {
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify build source' }
 
-& pwsh.exe -NoLogo -NoProfile -NonInteractive -File $dictionaryAssetPreparer
-if ($LASTEXITCODE -ne 0) {
-    throw "Dictionary asset preparation failed with exit code $LASTEXITCODE"
+if ($checksOnly) {
+    Write-Output 'CHECKS_ONLY: staging and private signing skipped'
+} else {
+    & pwsh.exe -NoLogo -NoProfile -NonInteractive -File $dictionaryAssetPreparer
+    if ($LASTEXITCODE -ne 0) { throw "Dictionary asset preparation failed with exit code $LASTEXITCODE" }
 }
 
 & pwsh.exe -NoLogo -NoProfile -NonInteractive -File $boundaryVerifier
@@ -63,6 +71,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $gradleArguments = @('--no-daemon', '--no-configuration-cache', '--max-workers=2') + $Tasks
+if ($Offline) { $gradleArguments += '--offline' }
 $previousJavaToolOptions = [Environment]::GetEnvironmentVariable('JAVA_TOOL_OPTIONS', 'Process')
 Push-Location -LiteralPath $projectRoot
 try {

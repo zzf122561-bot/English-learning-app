@@ -15,17 +15,23 @@
 #ifndef InstallerAppId
   #define InstallerAppId "saber.Studio.Windows.Personal"
 #endif
+#ifndef SetupNumber
+  #error A numeric setup revision is required
+#endif
+#ifndef SetupLabel
+  #error A three digit setup label is required
+#endif
 #ifndef OutputName
-  #define OutputName "SaberStudio-0.1.0-Setup.001-x64"
+  #define OutputName "SaberStudio-0.1.0-Setup." + SetupLabel + "-x64"
 #endif
 
 [Setup]
 AppId={#InstallerAppId}
 AppName=saber Studio
 AppVersion=0.1.0
-AppVerName=saber Studio 0.1.0 · 安装包 001
+AppVerName=saber Studio 0.1.0 · 安装包 {#SetupLabel}
 AppPublisher=saber 个人学习工作台
-VersionInfoVersion=0.1.0.1
+VersionInfoVersion=0.1.0.{#SetupNumber}
 VersionInfoDescription=saber Studio 离线安装包
 DefaultDirName={localappdata}\Programs\saber Studio
 DefaultGroupName=saber Studio

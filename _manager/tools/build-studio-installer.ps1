@@ -24,7 +24,11 @@ New-Item -ItemType Directory -Path $output | Out-Null
 $compileLog = Join-Path $output 'compiler.log'
 $programRoot = $manifest.programRoot
 $script = Join-Path $repoRoot '_manager/installer/SaberStudio.iss'
-$argsList = @('/Q', "/DPayloadRoot=$payload", "/DProgramRoot=$programRoot", "/DOutputRoot=$output", $script)
+if ($manifest.installerRevision -notmatch '^setup\.([0-9]{3})$') { throw 'Invalid installer revision' }
+$label = $Matches[1]
+$revision = [int]$label
+if ($revision -lt 1) { throw 'Invalid build number' }
+$argsList = @('/Q', "/DSetupLabel=$label", "/DSetupNumber=$revision", "/DPayloadRoot=$payload", "/DProgramRoot=$programRoot", "/DOutputRoot=$output", $script)
 & $Compiler @argsList *> $compileLog
 $result = $LASTEXITCODE
 Get-Content -LiteralPath $compileLog -Tail 12
@@ -32,11 +36,11 @@ if ($result -ne 0) { throw "Installer compiler failed; evidence: $compileLog" }
 if (@(& git -C $repoRoot status --porcelain).Count -or (& git -C $repoRoot rev-parse HEAD).Trim() -ne $sourceCommit) {
     throw 'Source changed while compiling installer'
 }
-$exe = Join-Path $output 'SaberStudio-0.1.0-Setup.001-x64.exe'
+$exe = Join-Path $output "SaberStudio-0.1.0-Setup.$label-x64.exe"
 if (!(Test-Path -LiteralPath $exe)) { throw 'Compiler produced no installer' }
 [ordered]@{
     sourceCommit=$sourceCommit; appSourceCommit=$manifest.programSourceCommit;
-    installer=$exe; bytes=(Get-Item -LiteralPath $exe).Length;
+    revision=$manifest.installerRevision; installer=$exe; bytes=(Get-Item -LiteralPath $exe).Length;
     sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant();
     compiler=$Compiler; compilerSha256=(Get-FileHash -LiteralPath $Compiler -Algorithm SHA256).Hash.ToLowerInvariant();
     payloadReceiptSha256=(Get-FileHash -LiteralPath (Join-Path $payload 'saber-installation.json') -Algorithm SHA256).Hash.ToLowerInvariant();
