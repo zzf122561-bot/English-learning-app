@@ -27,7 +27,8 @@ def default_model_path() -> Path:
     if getattr(sys, "frozen", False):
         resource_root = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
         return resource_root / "models" / "kokoro"
-    return Path(DEFAULT_MODEL)
+    override = os.environ.get("SABER_KOKORO_DIR", "").strip()
+    return Path(override).expanduser().resolve() if override else Path(DEFAULT_MODEL)
 
 
 def generation_config(settings: dict) -> dict:

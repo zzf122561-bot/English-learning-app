@@ -3,29 +3,32 @@ from __future__ import annotations
 import datetime as dt
 import html
 import os
+import sqlite3
 import subprocess
 import time
 from pathlib import Path
+from threading import Event
 
-from PySide6.QtCore import QEvent, QObject, QRect, QRunnable, QThreadPool, QTimer, Qt, QUrl, Signal
-from PySide6.QtGui import QAction, QColor, QFont, QFontDatabase, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, QSignalBlocker, QRunnable, QThreadPool, QTimer, Qt, QUrl, Signal
+from PySide6.QtGui import QAction, QColor, QFont, QFontDatabase, QIcon, QPainter, QPen, QPixmap, QTextCursor
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
-    QApplication, QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-    QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QHeaderView,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-    QPushButton, QSpinBox, QSplitter, QStackedWidget, QSystemTrayIcon, QTableWidget,
-    QStyledItemDelegate, QStyleOptionViewItem, QTableWidgetItem, QTabWidget, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
+    QPushButton, QSpinBox, QSplitter, QStackedWidget, QSystemTrayIcon,
+    QStyledItemDelegate, QStyleOptionViewItem, QTabWidget, QTextBrowser, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from . import __version__
-from .contracts import StudioError, clean_english, loads, u16slice, u16len
+from .contracts import StudioError, clean_english, u16slice, u16len
 from .exports import CardOptions, export_cards_docx, export_cards_pdf, export_csv, export_xlsx
 from .package import export_package
 from .processes import command, hidden_kwargs, lock_available
 from .settings import SKILL_SCRIPT, VOCAB_DB, generation_config, load_settings, save_settings
 from .storage import Library, review_matches
 from .story import WORD, write_docx
+from .tables import DataTable, JobRows, TaskRows, WordRows
 from .vocabulary import Vocabulary
 
 STYLE = """
@@ -49,8 +52,8 @@ QPushButton#primary:hover { background:#18516C; }
 QPushButton#primary:disabled { color:#8C9CA5; background:#E9EFF3; border-color:#D4DFE5; }
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit { background:white; border:1px solid #BACDD9; border-radius:4px; padding:6px; }
 QLineEdit:focus, QTextEdit:focus, QPushButton:focus { border:2px solid #288CB2; }
-QTextBrowser, QTableWidget, QListWidget#articles { background:white; border:1px solid #C4D5DF; border-radius:6px; }
-QTableWidget { gridline-color:#DFE8EE; selection-background-color:#D4EAF5; selection-color:#17384C; }
+QTextBrowser, QTableView, QListWidget#articles { background:white; border:1px solid #C4D5DF; border-radius:6px; }
+QTableView { gridline-color:#DFE8EE; selection-background-color:#D4EAF5; selection-color:#17384C; }
 QHeaderView::section { background:#E1EBF1; color:#36566A; border:0; border-bottom:1px solid #C4D5DF; padding:9px; font-weight:600; }
 QTabWidget::pane { border:1px solid #C4D5DF; background:#F7FAFC; border-radius:5px; }
 QTabBar::tab { background:#DCE8EF; padding:10px 20px; margin-right:3px; }
@@ -139,19 +142,6 @@ def spin(low, high, default):
     return value
 
 
-def table(headers):
-    w = QTableWidget(0, len(headers))
-    w.setHorizontalHeaderLabels(headers)
-    w.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    w.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-    w.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    w.verticalHeader().setVisible(False)
-    w.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-    w.horizontalHeader().setStretchLastSection(True)
-    w.setAlternatingRowColors(True)
-    return w
-
-
 class BackgroundWorker:
     def __init__(self, library):
         self.library, self.process, self.log = library, None, None
@@ -161,7 +151,7 @@ class BackgroundWorker:
     def ensure(self):
         if self.process is not None and self.process.poll() is None:
             return
-        if not any(j["state"] in ("queued", "running") for j in self.library.jobs()):
+        if not self.library.has_work():
             return
         # A worker from a GUI that crashed finishes its current paragraph, then exits.
         # Wait for its OS lock instead of launching duplicate workers or reporting a false crash loop.
@@ -211,8 +201,14 @@ class StudioWindow(QMainWindow):
         self.pool.setMaxThreadCount(3)
         self.works = set()
         self.records, self.checked, self.review_queue = [], set(), []
-        self.review_position, self.query_serial = 0, 0
-        self.identity, self.doc = None, None
+        self.review_position = 0
+        self.story_cancel, self.word_cancel = Event(), Event()
+        self.article_items = {}
+        self.task_job = None
+        self.monitor = sqlite3.connect(self.library.db)
+        self.destroyed.connect(self.monitor.close)
+        self.data_version = self.monitor.execute("PRAGMA data_version").fetchone()[0]
+        self.identity, self.doc, self.displayed_id = None, None, None
         self.playlist, self.play_position = [], 0
         self.audio_output = QAudioOutput(self)
         self.player = QMediaPlayer(self)
@@ -229,10 +225,14 @@ class StudioWindow(QMainWindow):
         self.build()
         self.setup_tray()
         self.refresh_articles()
-        self.refresh_jobs()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
-        self.timer.start(1200)
+        self.refresh_jobs()
+        self.progress = {j["id"]: j["completed"] for j in self.job_model.rows}
+        if self.data_version != self.monitor.execute("PRAGMA data_version").fetchone()[0]:
+            # A previous worker can finish a paragraph while the window is opening.
+            self.progress.clear()
+        self.timer.start()
         self.message("可导入 story-docx-v1 短文；生词本通过设置页中的共享接口连接。")
 
     @staticmethod
@@ -304,14 +304,18 @@ class StudioWindow(QMainWindow):
         self.status.setText(text)
         self.status.setStyleSheet("color:#9B342D;background:#F7E5E2;padding:7px;" if error else "")
 
-    def async_work(self, title, fn, success=None):
-        self.message(title)
+    def async_work(self, title, fn, success=None, cancelled=None):
+        if title:
+            self.message(title)
         def done(value, error):
             self.works.discard(work)
+            if cancelled and cancelled.is_set():
+                return
             if error:
                 self.message(error, True)
             else:
-                self.message("已完成：" + title)
+                if title:
+                    self.message("已完成：" + title)
                 if success:
                     success(value)
         work = Work(fn, done)
@@ -326,7 +330,11 @@ class StudioWindow(QMainWindow):
         tools.addWidget(button("导入 DOCX", self.import_file, True))
         self.story_search = QLineEdit()
         self.story_search.setPlaceholderText("搜索标题、正文或词号")
-        self.story_search.textChanged.connect(self.refresh_articles)
+        self.story_timer = QTimer(self, singleShot=True, interval=250)
+        self.story_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.story_timer.timeout.connect(self.search_articles)
+        self.story_search.textChanged.connect(self.schedule_story_search)
+        self.story_search.returnPressed.connect(self.search_articles)
         tools.addWidget(self.story_search, 1)
         layout.addLayout(tools)
         layout.addWidget(hint("保留原文件，在独立工作副本中管理短文与逐段音频。完成全文后可导出手机学习包。"))
@@ -364,45 +372,109 @@ class StudioWindow(QMainWindow):
         layout.addWidget(splitter, 1)
         return page
 
+    def schedule_story_search(self):
+        self.story_cancel.set()
+        self.story_timer.start()
+
+    def search_articles(self):
+        self.story_timer.stop()
+        self.story_cancel.set()
+        self.story_cancel = token = Event()
+        query = self.story_search.text()
+        version = self.monitor.execute("PRAGMA data_version").fetchone()[0]
+
+        def received(rows):
+            if version != self.monitor.execute("PRAGMA data_version").fetchone()[0]:
+                self.search_articles()
+                return
+            self.display_articles(rows)
+
+        self.async_work("", lambda: self.library.article_summaries(query, token), received, cancelled=token)
+
     def refresh_articles(self, *unused):
-        current = self.identity
-        rows = self.library.articles(self.story_search.text())
+        self.story_timer.stop()
+        self.story_cancel.set()
+        rows = self.library.article_summaries()
+        old = self.local_article.currentData()
+        self.local_article.blockSignals(True)
+        self.local_article.clear()
+        self.local_article.addItem("所有本地文章", None)
+        for row in rows:
+            self.local_article.addItem(row["title"], row["id"])
+        self.local_article.setCurrentIndex(max(0, self.local_article.findData(old)))
+        self.local_article.blockSignals(False)
+        if self.story_search.text():
+            self.search_articles()
+        else:
+            self.display_articles(rows)
+
+    @staticmethod
+    def article_label(row, available):
+        return f'{row["title"]}\n{row["total"]} 段  ·  音频 {available}/{row["total"]}'
+
+    def display_articles(self, rows):
+        scroll = self.article_list.verticalScrollBar().value()
         self.article_list.blockSignals(True)
         self.article_list.clear()
-        selected = None
-        for r in rows:
-            doc = loads(r["document"])
-            count = len(doc["paragraphs"])
-            audio = len(self.library.audio(r["id"]))
-            item = QListWidgetItem(f'{r["title"]}\n{count} 段  ·  音频 {audio}/{count}')
-            item.setData(Qt.ItemDataRole.UserRole, r["id"])
-            item.setSizeHint(__import__("PySide6.QtCore", fromlist=["QSize"]).QSize(200, 72))
+        self.article_items.clear()
+        for row in rows:
+            item = QListWidgetItem(self.article_label(row, row["available"]))
+            item.setData(Qt.ItemDataRole.UserRole, row["id"])
+            item.setSizeHint(QSize(200, 72))
             self.article_list.addItem(item)
-            if r["id"] == current:
-                selected = item
-        self.article_list.blockSignals(False)
+            self.article_items[row["id"]] = item, row
+        selected = self.article_items.get(self.identity)
+        item = selected[0] if selected else self.article_list.item(0)
+        if item:
+            self.article_list.setCurrentItem(item)
         if selected:
-            self.article_list.setCurrentItem(selected)
-        elif self.article_list.count():
-            self.article_list.setCurrentRow(0)
-        else:
+            self.article_list.verticalScrollBar().setValue(scroll)
+        self.article_list.blockSignals(False)
+        if not item:
             self.identity, self.doc = None, None
+            self.paragraph.clear()
             self.preview.setHtml("<h2>导入第一篇短文</h2><p>选择生成器导出的 story-docx-v1 DOCX。</p>")
-        if hasattr(self, "local_article"):
-            old = self.local_article.currentData()
-            self.local_article.blockSignals(True)
-            self.local_article.clear()
-            self.local_article.addItem("所有本地文章", None)
-            for r in self.library.articles():
-                self.local_article.addItem(r["title"], r["id"])
-            self.local_article.setCurrentIndex(max(0, self.local_article.findData(old)))
-            self.local_article.blockSignals(False)
+        elif self.doc is None or self.displayed_id != item.data(Qt.ItemDataRole.UserRole):
+            self.open_article(item)
+        else:
+            self.update_audio(self.identity)
+
+    def update_audio(self, identity):
+        if identity not in self.article_items:
+            return
+        item, row = self.article_items[identity]
+        available = self.library.audio_indexes(identity)
+        if row["available"] != len(available):
+            row["available"] = len(available)
+            item.setText(self.article_label(row, len(available)))
+        if identity != self.identity or not self.doc:
+            return
+        changed = self.available ^ available
+        if not changed:
+            return
+        scroll = self.preview.verticalScrollBar()
+        position = scroll.value()
+        for index in changed:
+            block = self.audio_blocks.get(index)
+            if block is None or not block.isValid():
+                self.render_article()
+                break
+            cursor = QTextCursor(block)
+            cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+            cursor.insertText(self.audio_label(index, available), cursor.charFormat())
+        self.available = available
+        scroll.setValue(position)
+
+    @staticmethod
+    def audio_label(index, available):
+        return f"第 {index + 1} 段 · " + ("音频可用" if index in available else "待生成")
 
     def open_article(self, item, previous=None):
         if not item:
             return
         new_id = item.data(Qt.ItemDataRole.UserRole)
-        old_index = self.paragraph.currentData() if new_id == self.identity else None
+        old_index = self.paragraph.currentData() if new_id == self.displayed_id else None
+        self.displayed_id = new_id
         self.identity = new_id
         self.doc = self.library.document(self.identity)
         self.paragraph.clear()
@@ -426,14 +498,23 @@ class StudioWindow(QMainWindow):
     def render_article(self):
         if not self.doc:
             return
-        available = self.library.audio(self.identity)
+        self.available = self.library.audio_indexes(self.identity)
         body = '<html><body style="margin:22px;color:#233D50"><h2>' + html.escape(self.doc["title"]) + "</h2>"
         for p in self.doc["paragraphs"]:
             i = p["index"]
-            body += f'<p><a href="paragraph:{i}" style="color:#527C94;font-size:10pt">第 {i + 1} 段 · ' + ("音频可用" if i in available else "待生成") + "</a></p>"
+            body += f'<p><a href="paragraph:{i}" style="color:#527C94;font-size:10pt">{self.audio_label(i, self.available)}</a></p>'
             body += '<p style="font-family:Georgia;font-size:15pt;line-height:155%">' + self.marked(p, "english") + "</p>"
             body += '<p style="font-size:11pt;color:#506F7E;line-height:150%">' + self.marked(p, "chinese") + "</p><hr>"
         self.preview.setHtml(body + "</body></html>")
+        self.audio_blocks = {}
+        block = self.preview.document().begin()
+        while block.isValid():
+            fragment = block.begin()
+            if not fragment.atEnd():
+                href = fragment.fragment().charFormat().anchorHref()
+                if href.startswith("paragraph:"):
+                    self.audio_blocks[int(href.split(":")[1])] = block
+            block = block.next()
 
     def select_paragraph(self, url):
         if url.scheme() == "paragraph":
@@ -556,6 +637,10 @@ class StudioWindow(QMainWindow):
         filters = QGridLayout()
         self.word_query = QLineEdit()
         self.word_query.setPlaceholderText("编号 / 英文 / 中文释义")
+        self.word_timer = QTimer(self, singleShot=True, interval=250)
+        self.word_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.word_timer.timeout.connect(self.query_words)
+        self.word_query.textChanged.connect(self.schedule_word_search)
         self.word_query.returnPressed.connect(self.query_words)
         self.usage = combo([("全部使用状态", "all"), ("已使用", "used"), ("未使用", "unused")])
         self.review_filter = combo([("全部学习状态", "all"), ("今日到期", "due"), ("未学习", "new"), ("易错", "difficult")])
@@ -581,10 +666,11 @@ class StudioWindow(QMainWindow):
             actions.addWidget(button(text, slot))
         actions.addStretch()
         wl.addLayout(actions)
-        self.word_table = table(["勾选", "编号", "英文", "中文释义", "次数", "关联文章", "下次复习"])
+        self.word_model = WordRows(self.checked, self)
+        self.word_table = DataTable(self.word_model, [58, 95, 145, 205, 65, 178, 110])
         self.word_table.setItemDelegateForColumn(0, CheckDelegate(self.word_table))
-        self.word_table.itemChanged.connect(self.check_changed)
-        self.word_table.itemDoubleClicked.connect(lambda _: self.edit_meaning())
+        self.word_model.checkedChanged.connect(self.check_changed)
+        self.word_table.doubleClicked.connect(lambda _: self.edit_meaning())
         wl.addWidget(self.word_table, 1)
         self.book_tabs.addTab(words, "词条与明细")
         self.book_tabs.addTab(self.cards_page(), "记忆卡与导出")
@@ -594,26 +680,35 @@ class StudioWindow(QMainWindow):
             c.currentIndexChanged.connect(self.query_words)
         return page
 
+    def schedule_word_search(self):
+        self.word_cancel.set()
+        self.word_timer.start()
+
     def query_words(self, *unused):
-        self.query_serial += 1
-        serial = self.query_serial
+        self.word_timer.stop()
+        self.word_cancel.set()
+        self.word_cancel = token = Event()
         filters = dict(query=self.word_query.text(), usage=self.usage.currentData())
         if self.shared_article.currentData():
             filters["articleId"] = self.shared_article.currentData()
         identity, mode = self.local_article.currentData(), self.review_filter.currentData()
-        if identity:
-            filters["ids"] = [t["key"] for p in self.library.document(identity)["paragraphs"] for t in p["targets"]]
+
         def fetch():
-            rows = self.vocab.records(**filters)
+            if identity:
+                doc = self.library.document(identity)
+                filters["ids"] = [t["key"] for p in doc["paragraphs"] for t in p["targets"]]
+            rows = self.vocab.records(cancelled=token, **filters)
             states = self.library.review_states()
-            return [r for r in rows if review_matches(r["id"], states, mode)]
-        def received(rows):
-            if serial != self.query_serial:
-                return
-            self.records = rows
-            self.fill_words()
-            self.vocab_status.setText(f"已连接{'隔离测试词库' if self.vocab.isolated_fixture or self.vocab.test_db else '唯一共享词库'} · 当前筛选 {len(rows)} 条 · 已勾选 {len(self.checked)} 条")
-        self.async_work("查询共享词库", fetch, received)
+            if mode != "all":
+                today = dt.date.today()
+                rows = [r for r in rows if review_matches(r["id"], states, mode, today)]
+            return rows, states
+
+        def received(result):
+            self.records, states = result
+            self.fill_words(states)
+            self.vocab_status.setText(f"已连接{'隔离测试词库' if self.vocab.isolated_fixture or self.vocab.test_db else '唯一共享词库'} · 当前筛选 {len(self.records)} 条 · 已勾选 {len(self.checked)} 条")
+        self.async_work("查询共享词库", fetch, received, cancelled=token)
 
     def query_articles(self):
         def fetch():
@@ -629,46 +724,30 @@ class StudioWindow(QMainWindow):
             self.query_words()
         self.async_work("读取词库文章目录", fetch, received)
 
-    def fill_words(self):
-        states = self.library.review_states()
-        self.word_table.blockSignals(True)
-        self.word_table.setRowCount(len(self.records))
-        for i, r in enumerate(self.records):
-            check = QTableWidgetItem()
-            check.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsSelectable)
-            check.setCheckState(Qt.CheckState.Checked if r["id"] in self.checked else Qt.CheckState.Unchecked)
-            check.setData(Qt.ItemDataRole.UserRole, r["id"])
-            self.word_table.setItem(i, 0, check)
-            values = [r["id"], r["word"], r["chinese"], str(r["usageCount"]),
-                      "；".join(a["title"] for a in r["articles"]), states.get(r["id"], {}).get("due_date", "未学习")]
-            for col, v in enumerate(values, 1):
-                self.word_table.setItem(i, col, QTableWidgetItem(v))
-        self.word_table.blockSignals(False)
+    def fill_words(self, states=None):
+        self.word_model.states = self.library.review_states() if states is None else states
+        if self.word_model.rows is self.records:
+            self.word_model.refresh_column(6)
+        else:
+            self.word_table.replace_rows(self.records)
         self.update_card_preview()
 
-    def check_changed(self, item):
-        if item.column() != 0:
-            return
-        key = item.data(Qt.ItemDataRole.UserRole)
-        if item.checkState() == Qt.CheckState.Checked:
-            self.checked.add(key)
-        else:
-            self.checked.discard(key)
+    def check_changed(self):
         self.vocab_status.setText(f"当前筛选 {len(self.records)} 条 · 已勾选 {len(self.checked)} 条（跨筛选保留）")
         self.update_card_preview()
 
     def check_visible(self):
         self.checked.update(r["id"] for r in self.records)
-        self.fill_words()
-        self.vocab_status.setText(f"当前筛选 {len(self.records)} 条 · 已勾选 {len(self.checked)} 条（跨筛选保留）")
+        self.word_model.refresh_column(0)
+        self.check_changed()
 
     def clear_checks(self):
         self.checked.clear()
-        self.fill_words()
-        self.vocab_status.setText(f"当前筛选 {len(self.records)} 条 · 已勾选 0 条")
+        self.word_model.refresh_column(0)
+        self.check_changed()
 
     def selected_word(self):
-        row = self.word_table.currentRow()
+        row = self.word_table.currentIndex().row()
         if not 0 <= row < len(self.records):
             self.message("请在词条表中选择一行。", True)
             return None
@@ -917,46 +996,39 @@ class StudioWindow(QMainWindow):
         tools.addWidget(button("刷新", self.refresh_jobs))
         tools.addStretch()
         layout.addLayout(tools)
-        self.job_table = table(["文章", "状态", "进度", "生成设置", "创建时间"])
-        self.job_table.itemSelectionChanged.connect(self.show_tasks)
+        self.job_model = JobRows(STATES, self)
+        self.job_table = DataTable(self.job_model, [240, 100, 95, 190, 180])
+        self.job_table.selectionModel().currentRowChanged.connect(self.show_tasks)
         layout.addWidget(self.job_table, 1)
-        self.task_table = table(["段落", "状态", "尝试次数", "错误信息"])
+        self.task_model = TaskRows(STATES, self)
+        self.task_table = DataTable(self.task_model, [85, 115, 95])
         layout.addWidget(self.task_table, 1)
         return page
 
     def refresh_jobs(self):
-        selected = self.current_job()
-        self.job_rows = self.library.jobs()
-        self.job_table.blockSignals(True)
-        self.job_table.setRowCount(len(self.job_rows))
-        selected_row = 0
-        for i, job in enumerate(self.job_rows):
-            cfg = loads(job["config"])
-            values = [job["title"], STATES[job["state"]], f'{job["completed"]}/{job["total"]}',
-                      f'Heart · {cfg["speed"]}× · CPU {cfg["cpuThreads"]}', job["created_at"]]
-            for col, value in enumerate(values):
-                self.job_table.setItem(i, col, QTableWidgetItem(value))
-            if job["id"] == selected:
-                selected_row = i
-        self.job_table.blockSignals(False)
-        if self.job_rows:
-            self.job_table.selectRow(selected_row)
-            self.show_tasks()
-        else:
-            self.task_table.setRowCount(0)
+        rows = self.library.jobs()
+        self.active = any(job["state"] in ("queued", "running") for job in rows)
+        self.timer.setInterval(1200 if self.active else 10000)
+        with QSignalBlocker(self.job_table.selectionModel()):
+            self.job_table.update_progress(rows, 2)
+            if rows and not self.job_table.currentIndex().isValid():
+                self.job_table.selectRow(0)
+        self.show_tasks()
 
     def current_job(self):
-        if hasattr(self, "job_rows") and 0 <= self.job_table.currentRow() < len(self.job_rows):
-            return self.job_rows[self.job_table.currentRow()]["id"]
+        current = self.job_table.currentIndex()
+        if current.isValid():
+            return self.job_model.rows[current.row()]["id"]
         return None
 
     def show_tasks(self):
         key = self.current_job()
-        rows = self.library.task_rows(key) if key else []
-        self.task_table.setRowCount(len(rows))
-        for i, task in enumerate(rows):
-            for col, value in enumerate((str(task["paragraph_index"] + 1), STATES[task["state"]], str(task["attempts"]), task["error"])):
-                self.task_table.setItem(i, col, QTableWidgetItem(value))
+        rows = self.library.task_progress(key) if key else []
+        if key == self.task_job:
+            self.task_table.update_progress(rows, 3)
+        else:
+            self.task_job = key
+            self.task_model.replace(rows)
 
     def control_job(self, action):
         key = self.current_job()
@@ -1059,14 +1131,18 @@ class StudioWindow(QMainWindow):
 
     def tick(self):
         try:
-            if self.start_worker:
-                self.worker.ensure()
-            snapshot = [(j["id"], j["state"], j["completed"]) for j in self.library.jobs()]
-            if snapshot != getattr(self, "job_snapshot", None):
-                self.job_snapshot = snapshot
+            version = self.monitor.execute("PRAGMA data_version").fetchone()[0]
+            if version != self.data_version:
                 self.refresh_jobs()
-                self.render_article()
-                self.refresh_articles()
+                progress = {j["id"]: j["completed"] for j in self.job_model.rows}
+                changed = {j["article_id"] for j in self.job_model.rows
+                           if self.progress.get(j["id"], 0) != j["completed"]}
+                for identity in changed:
+                    self.update_audio(identity)
+                self.progress = progress
+                self.data_version = version
+            if self.start_worker and self.active:
+                self.worker.ensure()
             if self.worker.error:
                 self.message(self.worker.error, True)
         except Exception as exc:
@@ -1090,6 +1166,8 @@ class StudioWindow(QMainWindow):
             event.ignore()
         elif box.clickedButton() == leave:
             self.timer.stop()
+            self.story_timer.stop()
+            self.word_timer.stop()
             self.stop_playback()
             self.worker.close()
             self.tray.hide()

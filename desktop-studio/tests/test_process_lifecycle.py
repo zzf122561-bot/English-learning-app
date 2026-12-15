@@ -5,6 +5,17 @@ import sys
 from studio.processes import ParentWatch, ProcessLock, command, lock_available
 
 
+def test_idle_worker_backs_off_and_checks_parent(library, monkeypatch):
+    from studio import worker
+
+    delays = []
+    monkeypatch.setattr(worker, "offline", lambda _: None)
+    monkeypatch.setattr(worker.time, "sleep", delays.append)
+    monkeypatch.setattr(ParentWatch, "alive", lambda self: len(delays) < 6)
+    assert worker.run_worker(library.root) == 0
+    assert delays == [0.3, 0.6, 1.2, 2.4, 2.4, 2.4]
+
+
 def test_process_lock_and_parent_handle(tmp_path):
     path = tmp_path / "worker.lock"
     assert lock_available(path)

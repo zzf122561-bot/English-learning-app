@@ -8,10 +8,11 @@ from PyInstaller.utils.hooks import collect_all, copy_metadata
 root = Path(SPECPATH)
 sys.path.insert(0, str(root))
 from studio.worker import verify_model
+from studio.settings import default_model_path
 from build_support.freezing import assert_binary_sources, isolated_dll_search, language_tag_data
 from build_support.spacy_registry import registry_dependencies
 
-model_source = Path("D:/Codex_Project/Codex_EnglishApp/_manager/local/pc-tts-audition/models/kokoro")
+model_source = default_model_path()
 verify_model(model_source)
 # The source card is pinned along with the already approved fixed model revision.
 if hashlib.sha256((model_source / "MODEL_CARD.md").read_bytes()).hexdigest() != "91dcabced89db6f109b8786642f50402d3ee87450e8189589b6f85520e7f4d78":

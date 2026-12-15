@@ -6,6 +6,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -70,7 +71,7 @@ class Vocabulary:
         if self.isolated_fixture and ".local" not in self.isolated_fixture.parts:
             raise StudioError("隔离词库 fixture 必须位于 .local 测试目录")
 
-    def call(self, operation: str, payload: dict | None = None):
+    def call(self, operation: str, payload: dict | None = None, *, cancelled=None):
         request = dict(protocol=PROTOCOL, operation=operation, requestId=uuid.uuid4().hex, payload=payload or {})
         request_valid(request)
         raw = dumps(request).encode("utf-8")
@@ -84,7 +85,27 @@ class Vocabulary:
         # Disk spools cap returned data and avoid pipe deadlock with a verbose external tool.
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             try:
-                proc = subprocess.run(args, input=raw, stdout=out, stderr=err, timeout=60, **hidden_kwargs())
+                if cancelled is None:
+                    proc = subprocess.run(args, input=raw, stdout=out, stderr=err, timeout=60, **hidden_kwargs())
+                else:
+                    if operation not in ("query", "capabilities"):
+                        raise StudioError("仅允许取消只读查询")
+                    if cancelled.is_set():
+                        raise StudioError("查询已取消")
+                    # A spooled request keeps cancellation responsive even if the child
+                    # has not started reading a large filter yet.
+                    with tempfile.TemporaryFile() as request_file:
+                        request_file.write(raw)
+                        request_file.seek(0)
+                        with subprocess.Popen(args, stdin=request_file, stdout=out, stderr=err, **hidden_kwargs()) as proc:
+                            deadline = time.monotonic() + 60
+                            while proc.poll() is None:
+                                if cancelled.wait(0.05):
+                                    proc.kill()
+                                    raise StudioError("查询已取消")
+                                if time.monotonic() >= deadline:
+                                    proc.kill()
+                                    raise subprocess.TimeoutExpired(args, 60)
             except subprocess.TimeoutExpired as exc:
                 raise StudioError("共享词库接口 60 秒未响应；未自动重试写操作，请查询后再操作") from exc
             out.seek(0)
@@ -105,8 +126,8 @@ class Vocabulary:
             raise StudioError("词库进程异常退出，即使返回成功也拒绝接受；请查询确认写入状态")
         return response.get("data")
 
-    def capabilities(self, writable=False):
-        caps = self.call("capabilities")
+    def capabilities(self, writable=False, *, cancelled=None):
+        caps = self.call("capabilities", cancelled=cancelled)
         path = caps.get("databasePath", "") if isinstance(caps, dict) else ""
         if not self.isolated_fixture and Path(path).resolve() != (self.test_db or VOCAB_DB).resolve():
             raise StudioError("词库返回的路径不是唯一生产词库，拒绝继续")
@@ -116,11 +137,11 @@ class Vocabulary:
             raise StudioError("共享词库当前不可写")
         return caps
 
-    def records(self, **filters) -> list[dict]:
-        self.capabilities()
+    def records(self, *, cancelled=None, **filters) -> list[dict]:
+        self.capabilities(cancelled=cancelled)
         records, offset, total = [], 0, None
         while True:
-            data = self.call("query", {**filters, "limit": 10000, "offset": offset})
+            data = self.call("query", {**filters, "limit": 10000, "offset": offset}, cancelled=cancelled)
             rows = data.get("records") if isinstance(data, dict) else None
             count = data.get("total") if isinstance(data, dict) else None
             if not isinstance(rows, list) or type(count) is not int or count < 0 or count > 1000000:

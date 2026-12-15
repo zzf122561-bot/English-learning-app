@@ -128,6 +128,7 @@ def run_worker(root: Path, once=False, parent_pid=None) -> int:
         library.recover()
         library.collect_audio()
         parent = ParentWatch(parent_pid)
+        idle_delay = 0.3
         while True:
             if not parent.alive():
                 parent.close()
@@ -136,8 +137,10 @@ def run_worker(root: Path, once=False, parent_pid=None) -> int:
             if not task:
                 if once:
                     return 0
-                time.sleep(0.3)
+                time.sleep(idle_delay)
+                idle_delay = min(idle_delay * 2, 2.4)
                 continue
+            idle_delay = 0.3
             started = time.perf_counter()
             try:
                 if engine is None or model_path != task["config"]["modelPath"]:
@@ -157,5 +160,5 @@ def run_worker(root: Path, once=False, parent_pid=None) -> int:
                 print(dumps(dict(event="paragraph_failed", jobId=task["job_id"],
                                  index=task["paragraph_index"], error=str(exc))), flush=True)
                 # Failed tasks wait for explicit retry. Other queued jobs can continue.
-            if once and not any(j["state"] in ("queued", "running") for j in library.jobs()):
+            if once and not library.has_work():
                 return 0

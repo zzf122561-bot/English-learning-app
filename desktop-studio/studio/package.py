@@ -37,36 +37,55 @@ def file_sha(path: Path) -> str:
 
 
 def wav_frames(path: Path) -> int:
-    size = path.stat().st_size
+    with path.open("rb") as stream:
+        return _wav_frames(stream, path.stat().st_size)
+
+
+def _wav_frames(f, size, digest=None) -> int:
+    """File checks can seek. ZIP checks consume and hash even unknown chunks and padding."""
     if size > 256 * MIB or size < 44:
         raise StudioError("WAV 为空或超过 256 MiB")
-    with path.open("rb") as f:
-        head = f.read(12)
-        if head[:4] != b"RIFF" or head[8:] != b"WAVE" or struct.unpack("<I", head[4:8])[0] + 8 != size:
-            raise StudioError("WAV RIFF 标头或大小无效")
-        fmt, data = None, None
-        while f.tell() < size:
-            header = f.read(8)
-            if len(header) != 8:
-                raise StudioError("WAV chunk 截断")
-            kind, length = struct.unpack("<4sI", header)
-            if f.tell() + length + (length % 2) > size:
-                raise StudioError("WAV chunk 越界")
-            if kind == b"fmt ":
-                if fmt is not None or length < 16:
-                    raise StudioError("WAV fmt 重复或过短")
-                fmt = struct.unpack("<HHIIHH", f.read(16))
-                f.seek(length - 16, 1)
-            else:
-                if kind == b"data":
-                    if data is not None:
-                        raise StudioError("WAV 重复 data chunk")
-                    data = length
-                f.seek(length, 1)
-            f.seek(length % 2, 1)
-        if fmt != (1, 1, 24000, 48000, 2, 16) or data is None or data <= 0 or data % 2:
-            raise StudioError("音频必须是 24kHz / 单声道 / PCM16，且含完整非空帧")
-        return data // 2
+
+    def read(length):
+        block = f.read(length)
+        if len(block) != length:
+            raise StudioError("WAV chunk 截断")
+        if digest is not None:
+            digest.update(block)
+        return block
+
+    def skip(length):
+        if digest is None:
+            f.seek(length, 1)
+        else:
+            while length:
+                length -= len(read(min(length, MIB)))
+
+    head = read(12)
+    if head[:4] != b"RIFF" or head[8:] != b"WAVE" or struct.unpack("<I", head[4:8])[0] + 8 != size:
+        raise StudioError("WAV RIFF 标头或大小无效")
+    fmt, data = None, None
+    while f.tell() < size:
+        header = read(8)
+        kind, length = struct.unpack("<4sI", header)
+        if f.tell() + length + (length % 2) > size:
+            raise StudioError("WAV chunk 越界")
+        if kind == b"fmt ":
+            if fmt is not None or length < 16:
+                raise StudioError("WAV fmt 重复或过短")
+            raw = read(16)
+            fmt = struct.unpack("<HHIIHH", raw)
+            skip(length - 16)
+        else:
+            if kind == b"data":
+                if data is not None:
+                    raise StudioError("WAV 重复 data chunk")
+                data = length
+            skip(length)
+        skip(length % 2)
+    if fmt != (1, 1, 24000, 48000, 2, 16) or data is None or data <= 0 or data % 2:
+        raise StudioError("音频必须是 24kHz / 单声道 / PCM16，且含完整非空帧")
+    return data // 2
 
 
 def export_package(library, identity: str, destination: Path) -> dict:
@@ -147,7 +166,7 @@ def validate_package(source: Path, temp_root: Path) -> dict:
                 if declared_total > MAX_TOTAL or shutil.disk_usage(stage).free < declared_total + 64 * MIB:
                     raise StudioError("ZIP 展开大小超限或磁盘空间不足")
                 actual_total = 0
-                hashes, sizes = {}, {}
+                hashes, sizes, audio_frames, metadata = {}, {}, {}, {}
                 for info in infos:
                     name = info.filename
                     allowed = name in ("manifest.json", "document.json", "original.docx") or __import__("re").fullmatch(r"audio/[0-9]{6}\.wav", name)
@@ -155,21 +174,36 @@ def validate_package(source: Path, temp_root: Path) -> dict:
                             or ((info.external_attr >> 16) & 0o170000) == 0o120000):
                         raise StudioError(f"ZIP 非法条目：{name}")
                     limit = {"manifest.json": 4 * MIB, "document.json": 16 * MIB, "original.docx": 32 * MIB}.get(name, 256 * MIB)
-                    path = stage / name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    count, h = 0, hashlib.sha256()
-                    with z.open(info) as inp, path.open("wb") as out:
-                        while block := inp.read(MIB):
-                            count += len(block)
-                            actual_total += len(block)
-                            if count > limit or actual_total > MAX_TOTAL:
-                                raise StudioError("ZIP 实际展开预算超限")
-                            h.update(block)
-                            out.write(block)
+                    if info.file_size > limit:
+                        raise StudioError("ZIP 条目大小超限")
+                    h = hashlib.sha256()
+                    with z.open(info) as inp:
+                        if name.startswith("audio/"):
+                            audio_frames[name] = _wav_frames(inp, info.file_size, h)
+                            count = inp.tell()
+                            if inp.read(1):
+                                raise StudioError("WAV 尾部存在多余数据")
+                        elif name.endswith(".json"):
+                            raw = inp.read(limit + 1)
+                            count = len(raw)
+                            h.update(raw)
+                            metadata[name] = raw
+                        else:
+                            count = 0
+                            with (stage / name).open("wb") as out:
+                                while block := inp.read(MIB):
+                                    count += len(block)
+                                    if count > limit:
+                                        raise StudioError("ZIP 实际展开预算超限")
+                                    h.update(block)
+                                    out.write(block)
+                    actual_total += count
+                    if count != info.file_size or actual_total > MAX_TOTAL:
+                        raise StudioError("ZIP 实际展开大小无效")
                     hashes[name], sizes[name] = h.hexdigest(), count
             if not {"manifest.json", "document.json", "original.docx"}.issubset(names):
                 raise StudioError("学习包缺少固定文件")
-            manifest = loads((stage / "manifest.json").read_bytes())
+            manifest = loads(metadata.pop("manifest.json"))
             if (manifest.get("format") != "saber-study-package-v1" or type(manifest.get("schemaVersion")) is not int
                     or manifest["schemaVersion"] != 1 or manifest.get("document") != "document.json" or manifest.get("originalDocx") != "original.docx"):
                 raise StudioError("学习包版本或固定路径不受支持")
@@ -187,7 +221,7 @@ def validate_package(source: Path, temp_root: Path) -> dict:
                     raise StudioError(f"学习包文件大小/哈希不匹配：{name}")
             if seen != set(names) - {"manifest.json"}:
                 raise StudioError("ZIP 包含清单未列文件")
-            doc = loads((stage / "document.json").read_bytes())
+            doc = loads(metadata.pop("document.json"))
             validate_document(doc)
             if article_id(doc) != manifest.get("articleId"):
                 raise StudioError("学习包文章身份不匹配")
@@ -201,7 +235,7 @@ def validate_package(source: Path, temp_root: Path) -> dict:
                 if (row.get("index") != p["index"] or type(row.get("index")) is not int
                         or row.get("audioPath") != name or row.get("paragraphId") != paragraph_id(p)
                         or row.get("spokenTextSha256") != spoken_sha(p)
-                        or type(row.get("frames")) is not int or row["frames"] != wav_frames(stage / name)):
+                        or type(row.get("frames")) is not int or row["frames"] != audio_frames[name]):
                     raise StudioError(f'第 {p["index"] + 1} 段音频/身份无效')
             return manifest
         except (zipfile.BadZipFile, KeyError, TypeError, OSError) as exc:
