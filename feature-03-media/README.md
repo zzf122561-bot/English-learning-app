@@ -1,4 +1,4 @@
-# 学习包与播放器 0.2.0
+# 学习包与播放器 0.2.1
 
 Android Library。读取电脑导出的完整 `.saber.zip`，保存逐段音频，并提供一套 Media3 播放器与后台 MediaSession。没有手机生成、模型安装、下载或旧 runtime 依赖。协议唯一正文为 `../study-contracts/STUDY_PACKAGE_V1.md`；当前交付和证据见 `STATUS.md`。
 
@@ -39,6 +39,8 @@ val result = importStudyPackage(context, inputStream, documents)
 原 DOCX 按清单校验与保存，手机使用 `document.json` 导入，不对源 DOCX 重新解析或改写。两端 DOCX/结构化内容等价由 Studio 导出侧负责。
 
 ## 播放与验收边界
+
+播放取得文档后按文章身份锁定一个已安装版本。单段只检查所选音频，全文在播放时提前核对下一段的身份与容器头。每次 Media3 打开文件（包括缓冲、重播和需要重新打开的跳转）都要核对该版本的清单指纹、音频长度、WAV 格式与帧数、SHA-256。文件损坏会阻止读取该段，其他段仍可独立点播。导入和恢复仍校验整包。
 
 一套 `StudyMediaService` / MediaSession / ExoPlayer 支持自然段列表、本段播完即停、全文顺播、暂停/继续/重播、seek、0.5–2.0 倍速、上一/下一段、通知与锁屏控制。服务只声明 mediaPlayback 类型，使用音频焦点、耳机拔出暂停和播放 wake lock；不依赖 Activity/ViewModel，不因页面销毁停止。Service 结构依照 [Android Media3 后台播放文档](https://developer.android.com/media/media3/session/background-playback)，具体系统行为仍需设备验收。
 

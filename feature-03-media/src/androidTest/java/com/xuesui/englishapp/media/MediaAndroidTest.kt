@@ -58,10 +58,18 @@ class MediaAndroidTest {
                 val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, StudyMediaService::class.java))).buildAsync()
                 controller = future.get(15, TimeUnit.SECONDS)
                 val active = controller
-                onMain { assertFalse(active.playWhenReady); assertEquals(MediaPhase.IDLE, runtime.state.value.phase); runtime.play(imported.documentId, 1, fake) }
+                onMain {
+                    assertFalse(active.playWhenReady)
+                    assertEquals(MediaPhase.IDLE, runtime.state.value.phase)
+                    assertFalse(runtime.hasPendingProgressTick())
+                    runtime.play(imported.documentId, 1, fake)
+                }
                 await { runtime.state.value.phase == MediaPhase.COMPLETED }
                 assertEquals(listOf(1), runtime.state.value.indexes); assertEquals(1, runtime.state.value.paragraph)
-                onMain { assertFalse(active.playWhenReady); active.seekTo(20); assertFalse(active.playWhenReady) }
+                onMain {
+                    assertFalse(runtime.hasPendingProgressTick())
+                    assertFalse(active.playWhenReady); active.seekTo(20); assertFalse(active.playWhenReady)
+                }
                 onMain { active.setPlaybackSpeed(1.25f); active.play() }
                 await { runtime.state.value.phase == MediaPhase.COMPLETED && runtime.state.value.speed == 1.25f }
                 onMain { runtime.play(imported.documentId, null, fake) }
@@ -69,6 +77,7 @@ class MediaAndroidTest {
                 assertEquals(listOf(0, 1), runtime.state.value.indexes); assertEquals(1, runtime.state.value.paragraph)
                 onMain { assertFalse(active.availableCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS)); active.stop() }
                 assertEquals(MediaPhase.IDLE, runtime.state.value.phase)
+                onMain { assertFalse(runtime.hasPendingProgressTick()) }
             } finally {
                 onMain { controller?.release(); runtime.stop(); context.stopService(Intent(context, StudyMediaService::class.java)) }
                 runBlocking { removeStudyPackageAudio(context, imported.articleId) }

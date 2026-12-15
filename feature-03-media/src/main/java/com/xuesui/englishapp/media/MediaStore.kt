@@ -1,7 +1,6 @@
 package com.xuesui.englishapp.media
 
 import com.xuesui.englishapp.contracts.*
-import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
@@ -17,10 +16,6 @@ import kotlinx.coroutines.sync.withLock
 
 internal enum class CommitStep { VALIDATED, INSTALLED, JOURNALED, DOCUMENT_COMMITTED, POINTER_COMMITTED }
 internal data class AudioSelection(val documentId: String, val document: StudyDocument, val revision: String, val files: List<File>, val frames: List<Long>)
-internal class AudioLease(val selection: AudioSelection, private val release: () -> Unit) : Closeable {
-    private var closed = false
-    @Synchronized override fun close() { if (!closed) { closed = true; release() } }
-}
 
 /** No DB access. The journal bridges the independently atomic document transaction and audio pointer. */
 internal class MediaStore(
@@ -110,16 +105,33 @@ internal class MediaStore(
         return StudyPackageImportResult(binding.documentId, articleId, existing == null && binding.created, packageData.document.paragraphs.size)
     }
 
-    suspend fun acquire(documentId: String, documents: StudyDocumentGateway): AudioLease = exclusive {
-        val document = documents.getDocument(documentId) ?: error("文章已不存在")
-        val article = StudyIdentity.articleId(document)
-        val pointer = File(active, article)
-        check(pointer.isFile) { MISSING_AUDIO }
-        val revision = pointer.readText().trim().also(::requireHash)
-        val validated = validator(currentCoroutineContext()[Job]).validateInstalled(File(revisions, revision))
-        check(validated.manifest.articleId == article && validated.revision == revision) { "音频与文章不匹配；$MISSING_AUDIO" }
+    suspend fun acquire(documentId: String, documents: StudyDocumentGateway): AudioLease {
+        // Cancellation can discard the return value of withContext after pinning.
+        var pending: AudioLease? = null
+        try {
+            return exclusive {
+                val document = documents.getDocument(documentId) ?: error("文章已不存在")
+                val article = StudyIdentity.articleId(document)
+                val pointer = File(active, article)
+                check(pointer.isFile && pointer.length() in 64..66) { MISSING_AUDIO }
+                val revision = pointer.readText().trim().also(::requireHash)
+                val context = currentCoroutineContext()
+                val audio = PlaybackRevision.open(File(revisions, revision), documentId, document, article, limits) {
+                    context.ensureActive()
+                }
+                context.ensureActive()
+                pin(audio).also { pending = it }
+            }
+        } catch (failure: Throwable) {
+            pending?.close()
+            throw failure
+        }
+    }
+
+    private fun pin(audio: PlaybackRevision): AudioLease {
+        val revision = audio.selection.revision
         synchronized(coordination.pins) { coordination.pins[revision] = (coordination.pins[revision] ?: 0) + 1 }
-        AudioLease(AudioSelection(documentId, document, revision, validated.manifest.paragraphs.map { File(validated.directory, it.path) }, validated.manifest.paragraphs.map { it.frames })) {
+        return AudioLease(audio) {
             synchronized(coordination.pins) {
                 val next = (coordination.pins[revision] ?: 1) - 1
                 if (next == 0) coordination.pins.remove(revision) else coordination.pins[revision] = next

@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PlayerPanel(
     state: MediaPlaybackState,
+    progress: State<PlaybackProgress>,
     onToggle: () -> Unit,
     onAdjacent: (Int) -> Unit,
     onSeek: (Long, String?) -> Unit,
@@ -70,10 +71,7 @@ internal fun PlayerPanel(
                 }
                 PlayControl(state, onToggle, large = false)
             }
-            if (state.duration > 0) LinearProgressIndicator(
-                progress = { state.position.coerceIn(0, state.duration).toFloat() / state.duration },
-                modifier = Modifier.fillMaxWidth().height(3.dp),
-            )
+            MiniProgress(progress)
         }
     }
 
@@ -100,7 +98,7 @@ internal fun PlayerPanel(
                             if (queueOpen) {
                                 ParagraphQueue(state, onSelect = { index -> onSelect(index); queueOpen = false })
                             } else {
-                                PlayerContent(state, onToggle, onAdjacent, onSeek, onSpeed, onQueue = { queueOpen = true })
+                                PlayerContent(state, progress, onToggle, onAdjacent, onSeek, onSpeed, onQueue = { queueOpen = true })
                             }
                         }
                     }
@@ -108,6 +106,18 @@ internal fun PlayerPanel(
             }
         }
     }
+}
+
+@Composable
+private fun MiniProgress(progress: State<PlaybackProgress>) {
+    val duration by remember(progress) { derivedStateOf { progress.value.duration } }
+    if (duration > 0) LinearProgressIndicator(
+        progress = {
+            val value = progress.value
+            value.position.coerceIn(0, value.duration).toFloat() / value.duration.coerceAtLeast(1)
+        },
+        modifier = Modifier.fillMaxWidth().height(3.dp),
+    )
 }
 
 private fun MediaPlaybackState.segmentStatus(): String {
@@ -163,7 +173,7 @@ private fun RecordCover(size: Dp, rotation: Float) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlayerContent(
-    state: MediaPlaybackState, onToggle: () -> Unit, onAdjacent: (Int) -> Unit,
+    state: MediaPlaybackState, progress: State<PlaybackProgress>, onToggle: () -> Unit, onAdjacent: (Int) -> Unit,
     onSeek: (Long, String?) -> Unit, onSpeed: (Float) -> Unit, onQueue: () -> Unit,
 ) {
     val document = state.selection!!.document
@@ -174,7 +184,7 @@ private fun PlayerContent(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             // The groove follows actual played time. Pausing holds it still; seeking moves it.
-            val angle = if (motionScale?.scaleFactor == 0f) 0f else (state.position % 24000L) * .015f
+            val angle = if (motionScale?.scaleFactor == 0f) 0f else (progress.value.position % 24000L) * .015f
             RecordCover(124.dp, angle)
         }
         item {
@@ -185,7 +195,7 @@ private fun PlayerContent(
                 }
             }
         }
-        item { key(state.seekableMediaId) { PlaybackTimeline(state, onSeek) } }
+        item { key(progress.value.seekableMediaId) { PlaybackTimeline(progress.value, onSeek) } }
         item {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 IconButton({ onAdjacent(-1) }, enabled = cursor > 0, modifier = Modifier.size(64.dp)) { Icon(Icons.Rounded.SkipPrevious, "上一段") }
@@ -213,7 +223,7 @@ private fun PlayerContent(
 }
 
 @Composable
-private fun PlaybackTimeline(state: MediaPlaybackState, onSeek: (Long, String?) -> Unit) {
+private fun PlaybackTimeline(state: PlaybackProgress, onSeek: (Long, String?) -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val duration = state.duration.coerceAtLeast(0)
     val shown = dragging?.toLong() ?: state.position
