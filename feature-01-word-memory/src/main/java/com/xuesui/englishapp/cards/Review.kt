@@ -1,13 +1,14 @@
 package com.xuesui.englishapp.cards
 
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.PrimaryKey
 import java.time.LocalDate
 import kotlin.random.Random
 
 internal data class WordCard(val id: String, val word: String, val chinese: String) {
     // Lengths distinguish opaque IDs and texts even when they contain separators.
-    val identity: String get() = "${id.length}:$id${word.length}:$word$chinese"
+    @field:Ignore val identity: String = "${id.length}:$id${word.length}:$word$chinese"
 }
 
 internal enum class Rating(val label: String) { KNOWN("记住"), UNCERTAIN("模糊"), FORGOTTEN("忘记") }
@@ -46,19 +47,36 @@ internal data class CardSource(val key: String, val title: String, val cards: Li
 internal fun reviewCandidates(
     sources: List<CardSource>, sourceKey: String?, filter: ReviewFilter,
     progress: Map<String, CardProgress>, today: LocalDate,
-): List<WordCard> = sources.asSequence()
-    .filter { sourceKey == null || it.key == sourceKey }
-    .flatMap { it.cards.asSequence() }
-    .distinctBy { it.identity }
-    .filter {
-        val prior = progress[it.identity]
-        when (filter) {
-            ReviewFilter.ALL -> true
-            ReviewFilter.DUE -> prior != null && prior.dueDay <= today.toEpochDay()
-            ReviewFilter.NEW -> prior == null
-            ReviewFilter.MISSED -> prior != null && prior.mistakes > 0
+    checkActive: () -> Unit = {},
+): List<WordCard> {
+    val seen = HashSet<String>()
+    val candidates = ArrayList<WordCard>()
+    val day = today.toEpochDay()
+    for (source in sources) {
+        if (sourceKey != null && source.key != sourceKey) continue
+        source.cards.forEachIndexed { index, card ->
+            if (index % 64 == 0) checkActive()
+            if (!seen.add(card.identity)) return@forEachIndexed
+            val prior = progress[card.identity]
+            val include = when (filter) {
+                ReviewFilter.ALL -> true
+                ReviewFilter.DUE -> prior != null && prior.dueDay <= day
+                ReviewFilter.NEW -> prior == null
+                ReviewFilter.MISSED -> prior != null && prior.mistakes > 0
+            }
+            if (include) candidates.add(card)
         }
-    }.toList()
+    }
+    return candidates
+}
+
+internal fun matchingCards(cards: List<WordCard>, query: String, checkActive: () -> Unit): List<WordCard> {
+    if (query.isBlank()) return cards
+    return cards.filterIndexed { index, card ->
+        if (index % 64 == 0) checkActive()
+        card.id.contains(query, true) || card.word.contains(query, true) || card.chinese.contains(query)
+    }
+}
 
 internal fun reviewOrder(candidates: List<WordCard>, shuffle: Boolean, random: Random = Random.Default) =
     if (shuffle) candidates.shuffled(random) else candidates

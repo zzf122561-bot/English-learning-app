@@ -92,13 +92,12 @@ import com.xuesui.englishapp.data.NotebookEntity
 import com.xuesui.englishapp.data.StudySegmentWithTargets
 import com.xuesui.englishapp.data.TargetEntity
 import com.xuesui.englishapp.study.StudyFontScale
-import com.xuesui.englishapp.study.ReadingParagraphPreparation
-import com.xuesui.englishapp.study.ReadingTargetMarker
+import com.xuesui.englishapp.study.ReadingCache
+import com.xuesui.englishapp.study.ReadingSnapshot
 import com.xuesui.englishapp.study.buildReadingRequest
 import com.xuesui.englishapp.study.deliverReadingRequest
 import com.xuesui.englishapp.study.findLatinWordAtOffset
 import com.xuesui.englishapp.study.lookupChoices
-import com.xuesui.englishapp.study.prepareReadingParagraph
 import com.xuesui.englishapp.study.wordMemoryDocumentId
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -125,7 +124,7 @@ fun WordMemoryApp(
 ) {
     val notebooks by model.notebooks.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeNotebook by model.activeNotebook.collectAsStateWithLifecycle(initialValue = null)
-    val segments by model.activeSegments.collectAsStateWithLifecycle(initialValue = emptyList())
+    val reading by model.activeReading.collectAsStateWithLifecycle(initialValue = null)
     val importState by model.importState.collectAsStateWithLifecycle()
     val deletionMessage by model.deletionMessage.collectAsStateWithLifecycle()
     val currentDocumentDeleted by rememberUpdatedState(onDocumentDeleted)
@@ -146,9 +145,11 @@ fun WordMemoryApp(
             onImportStudyPackage = onImportStudyPackage,
         )
     } else {
+        val snapshot = reading?.takeIf { it.rows.firstOrNull()?.segment?.notebookId == activeNotebook?.id }
         StudyScreen(
             notebook = activeNotebook!!,
-            segments = segments,
+            segments = snapshot?.rows.orEmpty(),
+            prepared = snapshot,
             onBack = model::closeNotebook,
             onVisibilityChange = model::setChineseVisible,
             onDictationChange = model::updateDictation,
@@ -384,6 +385,7 @@ internal fun StudyScreen(
         englishParagraphs: List<String>,
         paragraphIndex: Int?,
     ) -> Unit)? = null,
+    prepared: ReadingSnapshot? = null,
 ) {
     BackHandler(onBack = onBack)
     var displayedFontLevel by remember(notebook.id) {
@@ -395,34 +397,12 @@ internal fun StudyScreen(
     }
     val startIndex = notebook.lastSegmentIndex.coerceIn(0, (notebook.segmentCount - 1).coerceAtLeast(0))
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
-    val orderedSegments = remember(segments) { segments.sortedBy { it.segment.position } }
-    val preparedParagraphs = remember(orderedSegments) {
-        orderedSegments.map { item ->
-            prepareReadingParagraph(
-                storedText = item.segment.englishText,
-                targets = item.targets.map { target ->
-                    ReadingTargetMarker(
-                        key = target.key,
-                        english = target.english,
-                        start = target.englishStart,
-                        end = target.englishEnd,
-                    )
-                },
-            )
-        }
+    val reading = prepared ?: remember(notebook.id, segments) {
+        ReadingCache().update(segments.sortedBy { it.segment.position })
     }
-    val readingPreparationError = preparedParagraphs
-        .mapIndexedNotNull { index, preparation ->
-            (preparation as? ReadingParagraphPreparation.Invalid)?.let {
-                "第 ${index + 1} 段暂时无法朗读：${it.reason}"
-            }
-        }
-        .firstOrNull()
-    val englishParagraphs = if (readingPreparationError == null) {
-        preparedParagraphs.map { (it as ReadingParagraphPreparation.Ready).text }
-    } else {
-        emptyList()
-    }
+    val orderedSegments = reading.rows
+    val readingPreparationError = reading.error
+    val englishParagraphs = reading.paragraphs
     val currentReadingRequested by rememberUpdatedState(onReadingRequested)
     var selectedParagraphIndex by rememberSaveable(notebook.id) { mutableIntStateOf(FULL_ARTICLE_SELECTION) }
     var selectionNotice by remember(notebook.id) { mutableStateOf<String?>(null) }
@@ -664,7 +644,7 @@ private fun StudySegment(
     playbackControl: (@Composable () -> Unit)? = null,
 ) {
     val segment = data.segment
-    val targets = data.targets.sortedBy { it.position }
+    val targets = remember(data.targets) { data.targets.sortedBy { it.position } }
     val textSize = StudyFontScale.sizeFor(fontLevel)
     val studyTextStyle = MaterialTheme.typography.bodyLarge.copy(
         fontSize = textSize.fontSizeSp.sp,

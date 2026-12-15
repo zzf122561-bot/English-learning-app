@@ -9,25 +9,20 @@ import com.xuesui.englishapp.data.WordMemoryDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class CardsState(
-    val sources: List<CardSource>,
-    val progress: Map<String, CardProgress>,
-    val intervals: List<Int>,
-    val current: CurrentCard?,
-)
+internal data class SessionState(val current: CurrentCard?)
 
 internal class CardsViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = CardRepository(CardDatabase.get(application), WordMemoryDatabase.getInstance(application).articleCardDao())
-    val state = combine(repo.sources, repo.progress, repo.intervals, repo.current, ::CardsState)
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val session = repo.current.map(::SessionState)
+    val sources = repo.sources
+    val intervals = repo.intervals
+
+    suspend fun candidates(sources: List<CardSource>, key: String?, filter: ReviewFilter, day: java.time.LocalDate) =
+        repo.candidates(sources, key, filter, day)
     val message = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
     val source = MutableStateFlow<String?>(null)

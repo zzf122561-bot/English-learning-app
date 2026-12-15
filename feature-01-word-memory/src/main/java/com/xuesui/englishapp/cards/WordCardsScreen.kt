@@ -30,10 +30,13 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.Duration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun WordCardsScreen(model: CardsViewModel) {
-    val state by model.state.collectAsStateWithLifecycle()
+    val state by model.session.collectAsStateWithLifecycle(initialValue = null)
     val busy by model.busy.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -50,7 +53,7 @@ internal fun WordCardsScreen(model: CardsViewModel) {
                 ReviewScreen(current, busy, model::flip, model::grade, model::advance, { setup = true }, content)
             }
             else -> SetupScreen(
-                state = checkNotNull(state), model = model, busy = busy,
+                session = current?.session, model = model, busy = busy,
                 onImport = { picker.launch(arrayOf("*/*")) }, onReview = { setup = false }, modifier = content,
             )
         }
@@ -80,9 +83,15 @@ private fun today(): LocalDate {
 
 @Composable
 private fun SetupScreen(
-    state: CardsState, model: CardsViewModel, busy: Boolean,
+    session: ReviewSession?, model: CardsViewModel, busy: Boolean,
     onImport: () -> Unit, onReview: () -> Unit, modifier: Modifier,
 ) {
+    val catalog by model.sources.collectAsStateWithLifecycle(initialValue = null)
+    val intervals by model.intervals.collectAsStateWithLifecycle(initialValue = null)
+    val sources = catalog ?: run {
+        CircularProgressIndicator()
+        return
+    }
     val source by model.source.collectAsStateWithLifecycle()
     val selected by model.selected.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(ReviewFilter.ALL) }
@@ -94,18 +103,26 @@ private fun SetupScreen(
     var editIntervals by rememberSaveable { mutableStateOf(false) }
     var confirmStart by rememberSaveable { mutableStateOf(false) }
     val day = today()
-    val candidates = remember(state.sources, source, filter, state.progress, day) {
-        reviewCandidates(state.sources, source, filter, state.progress, day)
+    var filtered by remember(sources, source, filter, day) { mutableStateOf<List<WordCard>?>(null) }
+    LaunchedEffect(sources, source, filter, day) {
+        filtered = model.candidates(sources, source, filter, day)
     }
-    val practice = remember(candidates, manual, selected) {
-        if (manual) candidates.filter { it.identity in selected } else candidates
+    val candidates = filtered.orEmpty()
+    var practice by remember(candidates, manual, selected) {
+        mutableStateOf(if (manual) emptyList() else candidates)
     }
-    val matches = remember(candidates, search, manual) {
-        if (manual && search.isNotBlank()) candidates.filter {
-            it.id.contains(search, true) || it.word.contains(search, true) || it.chinese.contains(search)
-        } else candidates
+    if (manual) LaunchedEffect(candidates, selected) {
+        practice = withContext(Dispatchers.Default) {
+            candidates.filterIndexed { index, card ->
+                if (index % 64 == 0) ensureActive()
+                card.identity in selected
+            }
+        }
     }
-    val session = state.current?.session
+    var matches by remember(candidates, manual, search) { mutableStateOf(emptyList<WordCard>()) }
+    if (manual) LaunchedEffect(candidates, search) {
+        matches = searchCards(candidates, search)
+    }
     val unfinished = session != null && session.position < session.total
     val start = { model.start(practice, shuffle, chineseFirst, session?.token, onReview) }
     LazyColumn(modifier, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,13 +135,13 @@ private fun SetupScreen(
         item {
             Actions {
                 OutlinedButton(onClick = onImport, enabled = !busy) { Text("导入 Studio 选词") }
-                TextButton(onClick = { editIntervals = true }) { Text("复习间隔") }
+                TextButton(onClick = { editIntervals = true }, enabled = intervals != null) { Text("复习间隔") }
             }
         }
         item {
             Text("卡片来源", style = MaterialTheme.typography.titleMedium)
             OutlinedButton(onClick = { pickSource = true }) {
-                Text(if (source == null) "全部文章和选词" else state.sources.firstOrNull { it.key == source }?.title ?: "所选来源暂无卡片")
+                Text(if (source == null) "全部文章和选词" else sources.firstOrNull { it.key == source }?.title ?: "所选来源暂无卡片")
             }
         }
         item {
@@ -150,9 +167,11 @@ private fun SetupScreen(
             Button(onClick = { if (unfinished) confirmStart = true else start() }, enabled = !busy && practice.isNotEmpty()) {
                 Text("开始练习 · ${practice.size} 张")
             }
-            if (candidates.isEmpty()) {
+            if (filtered == null) {
+                LinearProgressIndicator()
+            } else if (candidates.isEmpty()) {
                 val emptyText = when {
-                    state.sources.isEmpty() -> "导入 Studio 选词，或先在学习页导入带编号词条的文章。"
+                    sources.isEmpty() -> "导入 Studio 选词，或先在学习页导入带编号词条的文章。"
                     filter == ReviewFilter.DUE -> "当前来源今天没有到期卡片。"
                     else -> "当前来源没有符合条件的卡片。"
                 }
@@ -180,7 +199,7 @@ private fun SetupScreen(
         text = {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                 item { TextButton(onClick = { model.chooseSource(null); pickSource = false }) { Text("全部文章和选词") } }
-                items(state.sources, key = { it.key }) { item ->
+                items(sources, key = { it.key }) { item ->
                     val kind = if (item.key.startsWith("studio:")) "Studio 选词" else "文章"
                     TextButton(onClick = { model.chooseSource(item.key); pickSource = false }) {
                         Text("${item.title} · $kind · ${item.cards.size} 张")
@@ -195,10 +214,16 @@ private fun SetupScreen(
         confirmButton = { TextButton(onClick = { confirmStart = false; start() }, enabled = !busy && practice.isNotEmpty()) { Text("开始") } },
         dismissButton = { TextButton(onClick = { confirmStart = false }) { Text("继续设置") } },
     )
-    if (editIntervals) IntervalDialog(state.intervals, { editIntervals = false }) {
+    if (editIntervals && intervals != null) IntervalDialog(checkNotNull(intervals), { editIntervals = false }) {
         model.setIntervals(it)
         editIntervals = false
     }
+}
+
+internal suspend fun searchCards(cards: List<WordCard>, query: String): List<WordCard> {
+    if (query.isBlank()) return cards
+    delay(200)
+    return withContext(Dispatchers.Default) { matchingCards(cards, query) { ensureActive() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

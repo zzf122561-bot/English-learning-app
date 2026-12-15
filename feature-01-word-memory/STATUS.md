@@ -1,6 +1,35 @@
 # 功能 1 当前状态（Android Library）
 
-当前交付为 Android 2.1 候选的功能1 v0.9.0，已完成模块验证，可接入宿主。v0.8.0 双端文档桥接和删除通知的历史证据保留在下方。
+当前交付为功能1 v0.9.1，已完成模块离线定向验证，等待宿主集成。
+
+## 2026-12-15 · v0.9.1 阅读与记忆卡性能
+
+阅读页分开观察段落与目标表，后台按段落 ID、英文正文和目标内容及位置复用朗读结果。译文与默写变化会读取当前笔记本的段落行并对比内容，复用原目标与朗读列表。位置写入只涉及笔记本表。练习页仅观察会话和当前队列项。选词页才加载来源和间隔，全部模式跳过进度查询，其余筛选每批至多查询 800 个相关身份。筛选、手选匹配、乱序和搜索在后台执行。连续输入按 200 ms 防抖，条件变化会取消旧搜索。
+
+### 优化前后测量
+
+本工作区先运行 v0.9.0 原实现，再用相同合成负载测 v0.9.1。每组预热 15 次后计 61 次，取第 31 和第 58 个有序样本。表内时间为毫秒，依次列中位数和 P95。
+
+| 路径 | v0.9.0 | v0.9.1 | 每次操作量（旧 → 新） |
+|---|---:|---:|---|
+| JVM 118 段，交替改一段显隐和默写 | 1.9966 / 3.8873 | 0.1804 / 0.4154 | 重新准备 118 → 0 段，重建目标标记 1412 → 0 |
+| SQLite 评分进度，1412 张 | 1.6304 / 2.1574 | 0.0068 / 0.0086 | 读取 1413 → 1 行 |
+| SQLite 评分进度，10000 张 | 13.8688 / 17.1180 | 0.0072 / 0.0236 | 读取 10001 → 1 行 |
+| JVM 到期筛选，1412 张 | 0.7963 / 2.4694 | 0.2987 / 1.6550 | 均检查 1512 个来源条目，去重后 706 张到期 |
+| JVM 到期筛选，10000 张 | 2.1667 / 3.8507 | 0.9366 / 1.9728 | 均检查 10100 个来源条目，去重后 5000 张到期 |
+| JVM 连输四字符，1412 张 | 2.0801 / 10.0531 | 0.6137 / 1.2717 | 匹配检查 5648 → 1412 张次 |
+| JVM 连输四字符，10000 张 | 3.4750 / 5.4000 | 0.4466 / 0.7956 | 匹配检查 40000 → 10000 张次 |
+
+JVM 计时覆盖内存中的正文处理、已有进度映射上的筛选、连续输入 t / ti / tid / tide 对应的扫描工作量。新版只计最后一次扫描，200 ms 等待和取消另有行为测试。Windows Python SQLite 使用导出 schema，在内存库做单键查、事务更新，再按旧订阅额外取回全表。新版仅做单键查和事务更新。另以序列化再加载数据库验证两种规模的末卡、已翻面和已评分位置，跨日查询分别覆盖 2 和 13 批。实测范围不含 Android 系统调度、Room 通知、页面绘制及设备端到端延迟。
+
+### 定向验证
+
+```powershell
+& 'feature-01-word-memory\tools\test-module.ps1' -Tasks @(':feature-01-word-memory:testDebugUnitTest', '--tests', 'com.xuesui.englishapp.cards.CardReviewTest', '--tests', 'com.xuesui.englishapp.cards.StudyWorkloadTest', '--tests', 'com.xuesui.englishapp.study.ReadingTextPreparationTest', '--tests', 'com.xuesui.englishapp.study.InlineReadingContentTest', '--tests', 'com.xuesui.englishapp.study.EnglishReadingSelectionTest', ':feature-01-word-memory:compileDebugAndroidTestKotlin', '--offline')
+```
+
+- JVM 27 项通过，失败、错误、跳过均为 0。结果位于 `build/test-results/testDebugUnitTest/TEST-*.xml`。新增 `StudyWorkloadTest` 覆盖两个规模、正文和目标变动失效、跨日去重、待执行和执行中的搜索取消。生成的 CardDao 不再观察 progress 表。
+- Android 仪器测试源码编译通过，包含更新后的 `CardPersistenceTest`。未执行设备仪器测试。待集成验证切页恢复、快速输入和大文章交互流畅度。原笔记本 Room 3、记忆卡 Room 1、公共入口均沿用，本轮只执行离线测试和源码编译。
 
 ## 2026-12-12 · v0.9.0 记忆卡与阅读
 

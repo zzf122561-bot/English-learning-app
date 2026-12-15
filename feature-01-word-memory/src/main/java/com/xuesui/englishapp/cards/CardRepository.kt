@@ -6,16 +6,34 @@ import java.util.UUID
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 internal class CardRepository(private val db: CardDatabase, articles: ArticleCardDao) {
     private val dao = db.dao()
     val sources = combine(
         articles.observeArticleCards().distinctUntilChanged().map { it.sources("article") },
         dao.imports().map { it.sources("studio") },
-    ) { books, imports -> books + imports }
-    val progress = dao.progress().map { rows -> rows.associateBy { it.identity } }
+    ) { books, imports -> books + imports }.flowOn(Dispatchers.Default)
     val intervals = dao.intervals().map { it?.values() ?: defaultIntervals }
     val current = dao.current()
+
+    suspend fun candidates(sources: List<CardSource>, key: String?, filter: ReviewFilter, day: LocalDate) =
+        withContext(Dispatchers.Default) {
+            val progress = HashMap<String, CardProgress>()
+            if (filter != ReviewFilter.ALL) {
+                // Limit bind parameters on older Android SQLite versions. Only setup reads a batch.
+                val keys = sources.asSequence().filter { key == null || it.key == key }
+                    .flatMap { it.cards.asSequence() }.map { it.identity }.distinct()
+                for (batch in keys.chunked(800)) {
+                    ensureActive()
+                    dao.progressFor(batch).associateByTo(progress) { it.identity }
+                }
+            }
+            reviewCandidates(sources, key, filter, progress, day) { ensureActive() }
+        }
 
     suspend fun importDeck(cards: List<WordCard>, title: String): String {
         val id = SelectionImport.deckId(cards)
